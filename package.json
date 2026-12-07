@@ -1,0 +1,144 @@
+{
+  "name": "guia-do-exilado",
+  "version": "0.8.0",
+  "scripts": {
+    "ng": "ng",
+    "content": "node dataParser/build-content.mjs",
+    "build": "npm run content && ng build",
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "check:ipc": "node scripts/check-ipc.mjs",
+    "test:craft": "node --no-warnings scripts/test-craft-engine.mjs",
+    "test:regex": "node --no-warnings scripts/test-mod-regex.mjs",
+    "test:lang": "node --no-warnings scripts/test-item-lang.mjs",
+    "test:trade": "node --no-warnings scripts/test-waystone-trade.mjs",
+    "test:upgrade": "node --no-warnings scripts/test-upgrade-search.mjs",
+    "test:verdict": "node --no-warnings scripts/test-pob-verdict.mjs",
+    "test:lootfilter": "node --no-warnings scripts/test-lootfilter.mjs",
+    "test:tree": "node --no-warnings scripts/test-tree-geometry.mjs",
+    "test:keys": "node --no-warnings scripts/test-one-press.mjs",
+    "test:stash": "node --no-warnings scripts/test-stash-layout.mjs",
+    "test:layouts": "node --no-warnings scripts/test-zone-layouts.mjs",
+    "test:items": "node --no-warnings scripts/test-item-route.mjs",
+    "test:anoints": "node --no-warnings scripts/test-anoints.mjs",
+    "test:pob-data": "node --no-warnings scripts/test-pob-build-data.mjs",
+    "test:gems": "node --no-warnings scripts/test-gems.mjs",
+    "test:worker": "node --no-warnings scripts/test-pob-worker.mjs",
+    "test:obs": "node --no-warnings scripts/test-obs-server.mjs",
+    "test:runes": "node --no-warnings scripts/test-runes.mjs",
+    "test:log-paths": "node --no-warnings scripts/test-log-paths.mjs",
+    "runes:data": "node dataParser/import-poe2db-runeshape.mjs",
+    "regex:data": "node dataParser/import-poe2db-regex.mjs",
+    "craft:data": "node dataParser/import-poe2db-craft.mjs",
+    "icons": "node dataParser/import-icons.mjs",
+    "icons:extra": "node dataParser/import-poe2db-icons.mjs",
+    "icons:bases": "node dataParser/build-base-icons.mjs",
+    "icons:quest": "node dataParser/import-quest-icons.mjs",
+    "electron": "electron .",
+    "app": "npm run build && electron .",
+    "dev": "npm run content && concurrently -k -n ng,electron \"ng serve --port 4300\" \"wait-on http-get://localhost:4300 && node scripts/dev-electron.mjs\"",
+    "dist": "npm run build && electron-builder --win",
+    "dist:dir": "npm run build && electron-builder --win --dir",
+    "dist:teste": "npm run build && electron-builder --win portable --config.directories.output=release-teste",
+    "icon": "electron scripts/make-icon.cjs"
+  },
+  "private": true,
+  "packageManager": "npm@11.20.0",
+  "dependencies": {
+    "@fontsource/source-sans-3": "^5.3.1",
+    "koffi": "^3.3.8"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@fontsource/cinzel": "^5.3.0",
+    "@fontsource/eb-garamond": "^5.3.0",
+    "concurrently": "^10.0.7",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "knip": "^6.51.1",
+    "prettier": "^3.8.1",
+    "rrweb": "^2.2.2",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "typescript": "~6.0.2",
+    "wait-on": "^9.5.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "koffi@3.3.8": true,
+    "electron-winstaller@5.4.0": true,
+    "lmdb": false,
+    "msgpackr-extract": false,
+    "@parcel/watcher": false
+  },
+  "description": "Guia do Exilado — Act Tracker e Regex para Path of Exile 2 (pt-BR)",
+  "license": "MIT",
+  "author": "Guia do Exilado",
+  "main": "main/src/main.cjs",
+  "build": {
+    "appId": "br.guiadoexilado.app",
+    "productName": "Guia do Exilado",
+    "copyright": "MIT — Guia do Exilado.",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main/src/**",
+      "dist/guia-do-exilado/browser/**",
+      "package.json",
+      "LICENSE",
+      "NOTICE.md"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/**",
+      "node_modules/@koromix/**",
+      "main/src/pob/lua/**"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableCookieEncryption": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "shortcutName": "Guia do Exilado",
+      "artifactName": "${productName}-${version}-instalador.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portatil.${ext}"
+    },
+    "compression": "maximum",
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "npmRebuild": false
+  }
+}
