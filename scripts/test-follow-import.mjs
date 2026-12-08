@@ -517,6 +517,23 @@ same(
   'poe.ninja: personagem sem código do PoB',
 );
 
+// --- Update button: only a poe.ninja character changes over time ---
+const withSource = (kind, url) => ({ source: { kind, url } });
+ok(input.canRefresh(withSource('ninja', 'https://poe.ninja/poe2/profile/Conta-1/standard/character/Boneco')), 'personagem do poe.ninja pode atualizar');
+ok(!input.canRefresh(withSource('ninja', 'https://poe.ninja/poe2/pob/abc')), 'código do PoB no poe.ninja não muda: sem atualizar');
+ok(!input.canRefresh(withSource('pobbin', 'https://pobb.in/abc')), 'pobb.in não atualiza');
+ok(!input.canRefresh(withSource('ninja', 'https://evil.com/poe2/profile/C/l/character/x')), 'site de fora não atualiza');
+ok(!input.canRefresh(withSource('ninja', '')) && !input.canRefresh(null), 'build sem link não atualiza');
+{
+  let code = '';
+  try {
+    errors.fail('wait');
+  } catch (err) {
+    code = errors.toReply(err).code;
+  }
+  same(code, 'wait', 'clique antes da espera volta "wait"');
+}
+
 // --- whole import with fake sites ---
 let seq = 0;
 const deps = (over = {}) => ({

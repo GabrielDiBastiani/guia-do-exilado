@@ -2,7 +2,12 @@
   <p class="loading">{{ 'follow.loading' | t }}</p>
 } @else if (build(); as b) {
   @if (store.busy()) {
-    <p class="banner" role="status"><app-icon name="hourglass" [size]="16" /> {{ 'follow.import.wait' | t }}</p>
+    <p class="banner" role="status"><app-icon name="hourglass" [size]="16" /> {{ (store.refreshing() ? 'follow.refresh.wait' : 'follow.import.wait') | t }}</p>
+  } @else if (store.refreshed(); as res) {
+    <p class="banner" role="status">
+      <app-icon [name]="res === 'done' ? 'circleCheck' : 'info'" [size]="16" /> {{ 'follow.refresh.' + res | t }}
+      <button type="button" class="x" [attr.aria-label]="'follow.close' | t" (click)="store.clearError()">×</button>
+    </p>
   } @else if (store.error(); as code) {
     <p class="banner err" role="alert">
       <app-icon name="info" [size]="16" /> {{ 'follow.err.' + code | t }}
@@ -37,6 +42,11 @@
       </div>
     </div>
     <div class="acts">
+      @if (canRefresh()) {
+        <button type="button" class="btn small" [disabled]="store.busy() || store.cooling()" [title]="'follow.head.refreshHint' | t" (click)="store.refresh()">
+          <app-icon name="reset" [size]="16" /> {{ 'follow.head.refresh' | t }}
+        </button>
+      }
       <button type="button" class="btn primary small" (click)="change()"><app-icon name="swap" [size]="16" /> {{ 'follow.head.change' | t }}</button>
       <button type="button" class="btn ghost small danger" [class.confirm]="confirmStop()" (click)="stop()" (blur)="confirmStop.set(false)">
         {{ (confirmStop() ? 'follow.head.stopSure' : 'follow.head.stop') | t }}

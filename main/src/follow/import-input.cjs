@@ -205,4 +205,9 @@ function classifyInput(input) {
   return target || { error: 'unsupported' };
 }
 
-Object.assign(exports, { HOSTS, hostAllowed, classifyInput });
+// Only a poe.ninja character changes over time; a saved PoB code link never does.
+function canRefresh(build) {
+  return build?.source?.kind === 'ninja' && classifyInput(build.source.url).kind === 'ninja';
+}
+
+Object.assign(exports, { HOSTS, hostAllowed, classifyInput, canRefresh });

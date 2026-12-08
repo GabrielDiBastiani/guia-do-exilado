@@ -105,7 +105,7 @@ export function demoFollowBuild(en: boolean): FollowBuild {
     name: 'Ice Shot',
     className: 'Ranger',
     ascendancy: 'Deadeye',
-    source: { kind: 'pobbin', url: 'https://pobb.in/demo' },
+    source: { kind: 'ninja', url: 'https://poe.ninja/poe2/profile/Demo-0000/standard/character/Demo' },
     importedAt: Date.now(),
     notes: t('Build de exemplo para testar a tela no navegador.', 'Sample build to try the screen in the browser.'),
     stages,

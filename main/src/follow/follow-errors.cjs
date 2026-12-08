@@ -25,6 +25,7 @@ const MESSAGES = {
     'Could not read this build. Check the code or the link.',
   ],
   cancelled: ['Importação cancelada.', 'Import cancelled.'],
+  wait: ['Espere alguns segundos para atualizar de novo.', 'Wait a few seconds to update again.'],
   busy: [
     'Já tem uma build sendo importada. Espere ela terminar.',
     'A build is already being imported. Wait for it to finish.',
@@ -39,6 +40,7 @@ const CODES = new Set([
   'not-found',
   'invalid',
   'cancelled',
+  'wait',
 ]);
 
 class FollowError extends Error {

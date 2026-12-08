@@ -74,6 +74,6 @@ import { keyLabel } from '../../ui/key-label';
 })
 export class FollowHowtoComponent {
   private readonly cfg = inject(ConfigService);
-  protected readonly steps = [1, 2, 3, 4];
+  protected readonly steps = [1, 2, 3, 4, 5];
   protected readonly keys = computed(() => ({ key: keyLabel(this.cfg.config().hotkeys.followBuild) }));
 }

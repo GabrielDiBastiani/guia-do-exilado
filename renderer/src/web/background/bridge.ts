@@ -211,6 +211,11 @@ function browserFallback(): ExiladoBridge {
           return { ok: true as const, data: build };
         },
         active: async () => ({ ok: true as const, data: build }),
+        refresh: async () => {
+          await new Promise((r) => setTimeout(r, IMPORT_DELAY_MS));
+          if (!build) return { ok: false as const, code: 'not-found' as const, error: 'browser' };
+          return { ok: true as const, data: { build, changed: false } };
+        },
         setStageLevel: async (stageId, level) => {
           if (!build) return { ok: false as const, code: 'unsupported' as const, error: 'browser' };
           build = { ...build, stages: build.stages.map((st) => (st.id === stageId ? { ...st, userLevel: level } : st)) };

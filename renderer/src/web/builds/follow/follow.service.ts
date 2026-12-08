@@ -144,6 +144,13 @@ export class FollowService {
     return r;
   }
 
+  // Update button: the poe.ninja character read again.
+  async refresh(): Promise<FollowReply<{ build: FollowBuild; changed: boolean }>> {
+    const r = await bridge.follow.refresh();
+    if (r.ok) this.build.set(r.data.build);
+    return r;
+  }
+
   async setStageSkip(stageId: string, skipped: boolean): Promise<void> {
     const r = await bridge.follow.setStageSkip(stageId, skipped);
     if (r.ok) this.build.set(r.data);

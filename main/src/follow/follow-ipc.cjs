@@ -14,12 +14,16 @@ const followPob = require('./follow-pob.cjs');
 const overlays = () => require('../windowing/overlays.cjs');
 const store = require('./follow-store.cjs');
 const { importBuild } = require('./follow-import.cjs');
+const { canRefresh } = require('./import-input.cjs');
 const { FollowError, fail, toReply } = require('./follow-errors.cjs');
 
 const MAX_POB_BYTES = 16 * 1024 * 1024;
 const WATCH_MS = 1500;
+// poe.ninja asks apps not to hammer its character pages: one refresh per click, with a gap.
+const REFRESH_GAP_MS = 30000;
 
 let importing = false;
+let lastRefresh = 0;
 let pobDir = '';
 let watched = '';
 // Bumped by stop: an import that was already running does not bring the build back.
@@ -134,6 +138,20 @@ async function importAndFollow(input) {
   }
 }
 
+// Update button (poe.ninja character): the same link imported again; changed = the PoB the site gives is different now.
+async function refreshActive() {
+  const before = activeBuild();
+  if (!before) fail('not-found');
+  if (!canRefresh(before)) fail('unsupported');
+  if (importing) fail('busy');
+  if (Date.now() - lastRefresh < REFRESH_GAP_MS) fail('wait');
+  lastRefresh = Date.now();
+  const oldXml = (before.pob && readPob(before.pob.xmlPath)?.xml) || '';
+  const build = await importAndFollow(before.source.url);
+  const newXml = (build.pob && readPob(build.pob.xmlPath)?.xml) || '';
+  return { build, changed: !oldXml || oldXml !== newXml };
+}
+
 // Upgrader › Minhas builds: picking a build follows it (the same saved build when it was followed before).
 function followProfile(profileId) {
   const id = String(profileId || '');
@@ -218,7 +236,7 @@ function activeBuild() {
 function followBuildData() {
   const build = activeBuild();
   if (!build) {
-    return { ok: false, code: 'NO_BUILD', error: tr('Você não está seguindo nenhuma build. Escolha uma na aba Minha build.', 'You are not following a build. Pick one in the My build tab.') };
+    return { ok: false, code: 'NO_BUILD', error: tr('Você ainda não escolheu a sua build. Escolha uma na aba Minha build.', 'You have not picked your build yet. Pick one in the My build tab.') };
   }
   const current = require('../windowing/follow-window.cjs').publishedStage();
   const name = (n) => tr(`Etapa ${n}`, `Stage ${n}`);
@@ -275,6 +293,7 @@ function registerFollowIpc() {
   ipcMain.handle('follow:import', (e, input) =>
     fromMain(e) ? reply(() => importAndFollow(input)) : reply(() => fail('invalid')),
   );
+  ipcMain.handle('follow:refresh', (e) => (fromMain(e) ? reply(refreshActive) : reply(() => fail('invalid'))));
   ipcMain.handle('follow:active', () => reply(async () => activeBuild()));
   ipcMain.handle('follow:stage-skip', (e, stageId, skipped) =>
     fromMain(e) ? reply(async () => setStageSkip(stageId, skipped)) : reply(() => fail('invalid')),
