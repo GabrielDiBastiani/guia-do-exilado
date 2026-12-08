@@ -7,6 +7,7 @@ import { DEFAULT_PRICE_CURRENCY, PriceCurrency, TradeStatGroup, WaystoneRarity }
 import { WaystoneTradeService } from '../map-check/waystone-trade.service';
 import { RegexBase, StatLine, statLines } from './mod-regex';
 import { ModRegexStore } from './mod-regex.store';
+import { buildTabletRegex } from './tablet-regex';
 import { TabletStatMatch, TabletTradeOptions, buildTabletTradeUrl, matchTabletStats } from './tablet-trade';
 
 export interface TabletTradeFilters {
@@ -110,6 +111,13 @@ export class TabletTradeService {
     this.patchFilters({ want: { ...f.want, [key]: Math.max(0, Math.min(MAX_MIN, Math.floor(min) || 0)) } });
   }
 
+  removeMod(key: string): void {
+    const f = this.filters();
+    const want = { ...f.want };
+    delete want[key];
+    this.patchFilters({ want, avoid: f.avoid.filter((k) => k !== key) });
+  }
+
   clearMods(): void {
     this.patchFilters({ want: {}, avoid: [] });
   }
@@ -119,6 +127,16 @@ export class TabletTradeService {
     const type = this.filters().type;
     const sub = this.bases().find((b) => b.en === type)?.sub;
     return this.lines().filter((l) => !sub || !l.subs.length || l.subs.includes(sub));
+  });
+
+  // Same tablets as the trade search, for the stash search box at the seller.
+  readonly regex = computed(() => {
+    const d = this.file();
+    if (!d) return { text: '', over: false };
+    const f = this.filters();
+    const possible = new Set(this.possible().map((l) => l.key));
+    const want = Object.fromEntries(Object.entries(f.want).filter(([k]) => possible.has(k)));
+    return buildTabletRegex({ type: f.type, rarity: f.rarity, mode: f.mode, want, avoid: f.avoid.filter((k) => possible.has(k)) }, d, this.data.namesMode());
   });
 
   load(): Promise<string | null> {

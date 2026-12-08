@@ -13,7 +13,8 @@ function styleOf(block) {
     else if (a.key === 'SetFontSize') style.fontSize = Number(v[0]);
     else if (a.key === 'PlayAlertSound' || a.key === 'PlayAlertSoundPositional')
       style.sound = { id: Number(v[0]), volume: v[1] === undefined ? null : Number(v[1]) };
-    else if (a.key === 'CustomAlertSound' || a.key === 'CustomAlertSoundOptional') style.customSound = true;
+    else if (a.key === 'CustomAlertSound' || a.key === 'CustomAlertSoundOptional')
+      style.customSound = { file: String(v[0] || ''), volume: v[1] === undefined ? null : Number(v[1]) };
     else if (a.key === 'PlayEffect') style.effect = { color: v[0], temp: v[1] === 'Temp' };
     else if (a.key === 'MinimapIcon') style.minimap = { size: Number(v[0]), color: v[1], shape: v[2] };
   }

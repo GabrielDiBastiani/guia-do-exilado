@@ -202,6 +202,8 @@ function browserFallback(): ExiladoBridge {
       reset: async () => ({ error: 'no-game-folder' as const }),
       apply: async () => ({ error: 'no-game-folder' as const }),
       fetchUpdate: async () => ({ error: 'no-game-folder' as const }),
+      sounds: async () => ({ game: false, custom: [] }),
+      sound: async () => ({ error: 'no-game-sounds' as const }),
       onUpdate: noop,
     },
     pobTrader: {

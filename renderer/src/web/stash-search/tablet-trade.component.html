@@ -1,46 +1,96 @@
 @let f = trade.filters();
-<div class="vendor-create">
+<div class="vendor-create split">
   <section class="col equip">
-    <div class="col-head">
-      <h2>{{ 'regex.mod.first.tablet' | t }}</h2>
-    </div>
-    <div class="eq-grid">
-      <button class="eq" [class.on]="!f.type" (click)="trade.patchFilters({ type: '' })">
-        <app-icon name="layers" [size]="16" [stroke]="1.6" /><span>{{ 'tt.anyType' | t }}</span>
-      </button>
-      @for (b of trade.bases(); track b.en) {
-        <button class="eq" [class.on]="f.type === b.en" (click)="trade.patchFilters({ type: b.en })" [title]="name(b)">
-          <app-icon name="layers" [size]="16" [stroke]="1.6" /><span>{{ typeName(b) }}</span>
+    <div class="equip-scroll">
+      <div class="col-head">
+        <h2>{{ 'regex.mod.first.tablet' | t }}</h2>
+      </div>
+      <div class="eq-grid">
+        <button class="eq" [class.on]="!f.type" (click)="trade.patchFilters({ type: '' })">
+          <app-icon name="layers" [size]="16" [stroke]="1.6" /><span>{{ 'tt.anyType' | t }}</span>
         </button>
-      }
-    </div>
+        @for (b of trade.bases(); track b.en) {
+          <button class="eq" [class.on]="f.type === b.en" (click)="trade.patchFilters({ type: b.en })" [title]="name(b)">
+            <app-icon name="layers" [size]="16" [stroke]="1.6" /><span>{{ typeName(b) }}</span>
+          </button>
+        }
+      </div>
 
-    <div class="t-fields">
-      <div class="t-field">
-        <span class="lbl">{{ 'mp.t.rarity' | t }}</span>
-        <div class="tseg">
-          @for (r of rarities; track r) {
-            <button type="button" [class]="'r-' + r" [class.on]="f.rarity === r" [attr.aria-pressed]="f.rarity === r" (click)="trade.patchFilters({ rarity: r })">
-              {{ r === 'any' ? ('mp.t.any' | t) : data.term('rarity.' + r) }}
-            </button>
+      <div class="t-fields">
+        <div class="t-field">
+          <span class="lbl">{{ 'mp.t.rarity' | t }}</span>
+          <div class="tseg">
+            @for (r of rarities; track r) {
+              <button type="button" [class]="'r-' + r" [class.on]="f.rarity === r" [attr.aria-pressed]="f.rarity === r" (click)="trade.patchFilters({ rarity: r })">
+                {{ r === 'any' ? ('mp.t.any' | t) : data.term('rarity.' + r) }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="t-field">
+          <span class="lbl">{{ 'mp.t.league' | t }}</span>
+          <app-select class="wide" [options]="leagueOptions()" [value]="trade.site.league()" (valueChange)="trade.site.setLeague($any($event))" />
+        </div>
+
+        <div class="t-field">
+          <span class="lbl">{{ 'mp.t.price' | t }}</span>
+          <div class="t-row">
+            <input type="number" min="0" [value]="f.priceMin || ''" [placeholder]="'mp.t.min' | t" (change)="num('priceMin', $event)" [attr.aria-label]="('mp.t.price' | t) + ' min'" />
+            <span class="dash">–</span>
+            <input type="number" min="0" [value]="f.priceMax || ''" [placeholder]="'mp.t.max' | t" (change)="num('priceMax', $event)" [attr.aria-label]="('mp.t.price' | t) + ' max'" />
+          </div>
+          <app-select class="wide" [sort]="false" [options]="currencyOptions()" [value]="f.priceCurrency" (valueChange)="trade.patchFilters({ priceCurrency: $any($event) })" />
+        </div>
+      </div>
+
+      <div class="sum">
+        <div class="sum-head">
+          <h3>{{ 'mp.q.result' | t }}</h3>
+          @if (modCount()) {
+            <span class="sum-n">{{ 'tt.sum.count' | t: { n: modCount() } }}</span>
           }
         </div>
+        <p class="sum-line"><span class="ok">✓</span> {{ filterLine() }}</p>
+        @if (wantItems().length) {
+          <p class="sum-label">{{ (f.mode === 'all' ? 'tt.sum.all' : 'tt.sum.any') | t }}</p>
+          <ul class="sum-list">
+            @for (m of wantItems(); track m.key) {
+              <li>
+                <span class="ok">✓</span><span class="txt">{{ m.label }}</span>
+                <button class="rm" (click)="trade.removeMod(m.key)" [title]="'tt.sum.remove' | t" [attr.aria-label]="('tt.sum.remove' | t) + ': ' + m.label">✕</button>
+              </li>
+            }
+          </ul>
+        }
+        @if (avoidItems().length) {
+          <p class="sum-label">{{ 'tt.sum.avoid' | t }}</p>
+          <ul class="sum-list">
+            @for (m of avoidItems(); track m.key) {
+              <li class="avoid">
+                <span class="no">✕</span><span class="txt">{{ m.label }}</span>
+                <button class="rm" (click)="trade.removeMod(m.key)" [title]="'tt.sum.remove' | t" [attr.aria-label]="('tt.sum.remove' | t) + ': ' + m.label">✕</button>
+              </li>
+            }
+          </ul>
+        }
       </div>
-
-      <div class="t-field">
-        <span class="lbl">{{ 'mp.t.league' | t }}</span>
-        <app-select class="wide" [options]="leagueOptions()" [value]="trade.site.league()" (valueChange)="trade.site.setLeague($any($event))" />
-      </div>
-
-      <div class="t-field">
-        <span class="lbl">{{ 'mp.t.price' | t }}</span>
-        <div class="t-row">
-          <input type="number" min="0" [value]="f.priceMin || ''" [placeholder]="'mp.t.min' | t" (change)="num('priceMin', $event)" [attr.aria-label]="('mp.t.price' | t) + ' min'" />
-          <span class="dash">–</span>
-          <input type="number" min="0" [value]="f.priceMax || ''" [placeholder]="'mp.t.max' | t" (change)="num('priceMax', $event)" [attr.aria-label]="('mp.t.price' | t) + ' max'" />
-        </div>
-        <app-select class="wide" [sort]="false" [options]="currencyOptions()" [value]="f.priceCurrency" (valueChange)="trade.patchFilters({ priceCurrency: $any($event) })" />
-      </div>
+    </div>
+    <div class="sum-foot">
+      @if (flash()) {
+        <p class="muted">{{ flash() }}</p>
+      } @else if (skipped().length) {
+        <p class="muted warn"><app-icon name="info" [size]="16" /> {{ 'tt.skipped' | t: { names: skipped().join(', ') } }}</p>
+      }
+      @if (modCount()) {
+        <button class="link" (click)="trade.clearMods()"><app-icon name="reset" [size]="15" /> {{ 'regex.clearSel' | t }}</button>
+      }
+      <button class="copy go" (click)="open()" [disabled]="busy()" [title]="'mp.t.open.d' | t">
+        <app-icon name="globe" [size]="18" /> {{ 'mp.t.open' | t }} <span class="ext">↗</span>
+      </button>
+      @if (copyNote(); as cn) {
+        <p class="copy-note" [class.ok]="cn.ok">{{ cn.key | t }}</p>
+      }
     </div>
   </section>
 
@@ -91,30 +141,4 @@
       }
     }
   </section>
-</div>
-
-<div class="result trade-result">
-  <h3>{{ 'mp.q.result' | t }}</h3>
-  <p class="line"><span class="ok">✓</span> {{ filterLine() }}</p>
-  @if (wantNames().length) {
-    <p class="line"><span class="ok">✓</span> {{ (f.mode === 'all' ? 'tt.r.all' : 'tt.r.any') | t: { names: wantNames().join(', ') } }}</p>
-  }
-  @if (avoidNames().length) {
-    <p class="line"><span class="no">✕</span> {{ 'tt.r.avoid' | t: { names: avoidNames().join(', ') } }}</p>
-  }
-
-  <div class="foot">
-    @if (flash()) {
-      <p class="muted">{{ flash() }}</p>
-    } @else if (skipped().length) {
-      <p class="muted warn"><app-icon name="info" [size]="16" /> {{ 'tt.skipped' | t: { names: skipped().join(', ') } }}</p>
-    } @else if (wantNames().length || avoidNames().length) {
-      <button class="link" (click)="trade.clearMods()"><app-icon name="reset" [size]="15" /> {{ 'regex.clearSel' | t }}</button>
-    } @else {
-      <span></span>
-    }
-    <button class="copy go" (click)="open()" [disabled]="busy()" [title]="'mp.t.open.d' | t">
-      <app-icon name="globe" [size]="18" /> {{ 'mp.t.open' | t }} <span class="ext">↗</span>
-    </button>
-  </div>
 </div>

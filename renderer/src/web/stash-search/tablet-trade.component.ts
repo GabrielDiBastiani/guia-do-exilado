@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
+import { COPY_NOTE_MS, RegexCopyNote, copyTradeRegex } from '../background/trade-regex-copy';
 import { I18n, TPipe } from '../i18n/i18n';
 import { WaystoneRarity } from '../map-check/waystone-trade';
 import { IconComponent } from '../ui/icon.component';
@@ -30,6 +31,8 @@ export class TabletTradeComponent {
   protected readonly rarities: WaystoneRarity[] = ['any', 'normal', 'magic', 'rare'];
   protected readonly busy = signal(false);
   protected readonly flash = signal('');
+  protected readonly copyNote = signal<RegexCopyNote>(null);
+  private noteTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly modQuery = signal('');
 
   private readonly lang = computed<'en' | 'pt'>(() => this.data.namesMode());
@@ -60,17 +63,18 @@ export class TabletTradeComponent {
   protected readonly skipped = computed(() => this.plan().skipped.map((k) => this.modName(k)));
 
   private readonly possibleKeys = computed(() => new Set(this.trade.possible().map((l) => l.key)));
-  protected readonly wantNames = computed(() =>
+  protected readonly wantItems = computed(() =>
     Object.entries(this.trade.filters().want)
       .filter(([k]) => this.possibleKeys().has(k))
-      .map(([k, min]) => (min ? `${this.modName(k)} (${this.i18n.t('regex.mod.min')} ${min})` : this.modName(k))),
+      .map(([key, min]) => ({ key, label: min ? `${this.modName(key)} (${this.i18n.t('regex.mod.min')} ${min})` : this.modName(key) })),
   );
-  protected readonly avoidNames = computed(() =>
+  protected readonly avoidItems = computed(() =>
     this.trade
       .filters()
       .avoid.filter((k) => this.possibleKeys().has(k))
-      .map((k) => this.modName(k)),
+      .map((key) => ({ key, label: this.modName(key) })),
   );
+  protected readonly modCount = computed(() => this.wantItems().length + this.avoidItems().length);
 
   protected readonly filterLine = computed(() => {
     const f = this.trade.filters();
@@ -88,6 +92,7 @@ export class TabletTradeComponent {
   constructor() {
     void this.trade.load();
     void this.icons.load();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.noteTimer));
   }
 
   protected name(o: { en: string; pt: string }): string {
@@ -128,6 +133,9 @@ export class TabletTradeComponent {
   protected async open(): Promise<void> {
     this.busy.set(true);
     try {
+      this.copyNote.set(await copyTradeRegex(this.trade.regex()));
+      clearTimeout(this.noteTimer);
+      this.noteTimer = setTimeout(() => this.copyNote.set(null), COPY_NOTE_MS);
       const r = await this.trade.open();
       this.flash.set('error' in r ? this.i18n.t('mp.t.error', { msg: r.error }) : this.i18n.t('mp.t.opened', { league: r.league }));
       setTimeout(() => this.flash.set(''), 3500);

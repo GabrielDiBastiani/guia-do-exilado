@@ -11,6 +11,7 @@ registerHooks({
 const { TABLET_CATEGORY, buildTabletTradeQuery, buildTabletTradeUrl, looseKey, matchTabletStats } = await import('../renderer/src/web/stash-search/tablet-trade.ts');
 const { TRADE_SEARCH_BASE } = await import('../renderer/src/web/map-check/waystone-trade.ts');
 const { statLines } = await import('../renderer/src/web/stash-search/mod-regex.ts');
+const { buildTabletRegex } = await import('../renderer/src/web/stash-search/tablet-regex.ts');
 
 const root = path.resolve(import.meta.dirname, '..');
 let errors = 0;
@@ -146,6 +147,53 @@ if (cache && fs.existsSync(cache)) {
     assert.deepEqual(m.missing.map((x) => x.text), []);
   });
 }
+
+
+// Real tablet copied from the game (docs/EXEMPLOS_ITENS.md), as the stash search sees it: no headers, no ranges.
+const IRRADIATED_PT = [
+  'Classe do Item: Tábua', 'Raridade: Raro', 'EmblemaCósmico', 'Tábua Irradiada', 'Nível do Item: 80',
+  'Adiciona Irradiação a um mapa', 'Restam 8 utilizações',
+  'Ganho de experiência no mapa aumentado em 15%', 'Monstros têm a efetividade aumentada em 14%',
+  'Quantidade de Pedras-guia encontradas no mapa aumentada em 40%', 'Mapa tem uma chance de conter caixas-forte aumentada em 83%',
+  'Pode ser usado em um Dispositivo de Mapas pessoal para adicionar modificadores em um Mapa.',
+].join('\n');
+// Game search: quoted terms joined by AND; "!" negates the whole term.
+const stashMatches = (search, item) =>
+  [...search.matchAll(/"([^"]*)"/g)].every(([, t]) => (t.startsWith('!') ? !new RegExp(t.slice(1), 'im').test(item) : new RegExp(t, 'im').test(item)));
+const keyOfPt = (pt) => lines.find((x) => x.pt === pt).key;
+const XP = 'Ganho de experiência no mapa aumentado em #%';
+const STONES = 'Quantidade de Pedras-guia encontradas no mapa aumentada em #%';
+const EFF = 'Monstros têm a efetividade aumentada em #%';
+const other = lines.find((l) => l.pt && ![XP, STONES, EFF].includes(l.pt) && !/caixas-forte/i.test(l.pt)).key;
+
+test('regex da busca do trade acha a tábua real (tipo, raridade, todos os mods, mínimo)', () => {
+  const r = buildTabletRegex({ type: 'Irradiated Tablet', rarity: 'rare', mode: 'all', want: { [keyOfPt(XP)]: 12, [keyOfPt(STONES)]: 0 }, avoid: [other] }, tablet, 'pt');
+  assert.ok(r.text && !r.over, r.text);
+  assert.ok(stashMatches(r.text, IRRADIATED_PT), r.text);
+});
+
+test('regex deixa de fora a tábua com um mod que não quero, ou mínimo acima do item', () => {
+  const avoid = buildTabletRegex({ type: '', rarity: 'any', mode: 'any', want: {}, avoid: [keyOfPt(EFF)] }, tablet, 'pt');
+  assert.ok(avoid.text.startsWith('"!'), avoid.text);
+  assert.equal(stashMatches(avoid.text, IRRADIATED_PT), false, avoid.text);
+  const high = buildTabletRegex({ type: '', rarity: 'any', mode: 'all', want: { [keyOfPt(XP)]: 16 }, avoid: [] }, tablet, 'pt');
+  assert.equal(stashMatches(high.text, IRRADIATED_PT), false, high.text);
+  const other_type = buildTabletRegex({ type: 'Breach Tablet', rarity: 'any', mode: 'any', want: {}, avoid: [] }, tablet, 'pt');
+  assert.equal(stashMatches(other_type.text, IRRADIATED_PT), false, other_type.text);
+});
+
+test('regex vazio sem nada escolhido; chave que não existe é ignorada', () => {
+  assert.equal(buildTabletRegex({ type: '', rarity: 'any', mode: 'any', want: { nada: 0 }, avoid: ['nada'] }, tablet, 'en').text, '');
+});
+
+
+test('regex em inglês acha a Delirium Tablet normal real e não a irradiada', () => {
+  const item = ['Item Class: Tablet', 'Rarity: Normal', 'Delirium Tablet', 'Item Level: 76', 'Adds a Mirror of Delirium to a Map', '10 uses remaining'].join('\n');
+  const r = buildTabletRegex({ type: 'Delirium Tablet', rarity: 'normal', mode: 'any', want: {}, avoid: [] }, tablet, 'en');
+  assert.ok(stashMatches(r.text, item), r.text);
+  const wrong = buildTabletRegex({ type: 'Irradiated Tablet', rarity: 'normal', mode: 'any', want: {}, avoid: [] }, tablet, 'en');
+  assert.equal(stashMatches(wrong.text, item), false, wrong.text);
+});
 
 if (errors) {
   console.log(`\n${errors} de ${checked} testes falharam.`);

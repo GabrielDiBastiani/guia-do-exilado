@@ -62,6 +62,8 @@
             }
             @if (t.style.sound; as s) {
               <span class="mark sound" [title]="'lf.sound' | t: { n: s.id }"><app-icon name="bell" [size]="13" />{{ s.id }}</span>
+            } @else if (t.style.customSound; as c) {
+              <span class="mark sound" [title]="'lf.snd.custom' | t: { file: c.file }"><app-icon name="bell" [size]="13" />♪</span>
             }
           </span>
 
@@ -122,6 +124,10 @@
                 }
               </datalist>
             </div>
+          }
+
+          @if (t.editable && t.enabled) {
+            <app-lootfilter-sound [tier]="t" />
           }
 
           @if (t.thresholds.length) {

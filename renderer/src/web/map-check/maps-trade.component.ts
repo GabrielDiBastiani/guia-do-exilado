@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
+import { COPY_NOTE_MS, RegexCopyNote, copyTradeRegex } from '../background/trade-regex-copy';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, SelectOption } from '../ui/select.component';
@@ -34,10 +35,13 @@ export class MapsTradeComponent {
   private readonly maps = inject(MapInfoService);
   private readonly icons = inject(IconsService);
   private readonly i18n = inject(I18n);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly rarities: WaystoneRarity[] = ['any', 'normal', 'magic', 'rare'];
   protected readonly flags = FLAGS;
   protected readonly busy = signal(false);
+  protected readonly copyNote = signal<RegexCopyNote>(null);
+  private noteTimer: ReturnType<typeof setTimeout> | undefined;
 
   // The current league stays listed even before the list loads (or offline).
   protected readonly leagueOptions = computed<SelectOption[]>(() => {
@@ -73,6 +77,7 @@ export class MapsTradeComponent {
     // The main process caches them.
     void this.trade.load();
     void this.icons.load();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.noteTimer));
   }
 
   protected icon(name: string): string {
@@ -106,6 +111,12 @@ export class MapsTradeComponent {
   protected async open(): Promise<void> {
     this.busy.set(true);
     try {
+      // The map builder already keeps the search within the game's limit.
+      this.copyNote.set(await copyTradeRegex({ text: this.state.search().text, over: false }));
+      clearTimeout(this.noteTimer);
+      this.noteTimer = setTimeout(() => this.copyNote.set(null), COPY_NOTE_MS);
+      // The button can sit at the very bottom of the window: the note right under it must not stay hidden.
+      setTimeout(() => this.host.nativeElement.querySelector('.copy-note')?.scrollIntoView({ block: 'nearest' }));
       const r = await this.trade.open(this.state.sOpt());
       this.state.flash('error' in r ? this.i18n.t('mp.t.error', { msg: r.error }) : this.i18n.t('mp.t.opened', { league: r.league }));
     } finally {

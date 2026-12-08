@@ -14,6 +14,7 @@ const lfStore = require('./filter-store.cjs');
 const { parseFilter, serializeFilter, stripOnlineHeader } = require('./filter-parser.cjs');
 const { applyIntents, validateIntent } = require('./filter-intents.cjs');
 const { buildView } = require('./filter-view.cjs');
+const sounds = require('./alert-sounds.cjs');
 
 const FOCUS_WAIT_MS = 1500;
 const FOCUS_POLL_MS = 50;
@@ -109,6 +110,8 @@ function intentKey(i) {
       return `threshold|${at}|${i.condition}`;
     case 'set-action':
       return `action|${at}|${i.action}`;
+    case 'set-sound':
+      return `sound|${at}`;
     default:
       return `${i.type}|${at}`;
   }
@@ -281,6 +284,18 @@ function registerLootfilterIpc() {
       const drop = new Set(categories);
       lfStore.setIntents(ctx.online.name, lfStore.intentsFor(ctx.online.name).filter((i) => !drop.has(i.target.type)));
       return view();
+    }),
+  );
+  ipcMain.handle(
+    'lootfilter:sounds',
+    call(() => ({ game: !!sounds.installDir(), custom: sounds.listCustom(gameDir()) })),
+  );
+  ipcMain.handle(
+    'lootfilter:sound',
+    call(async (raw) => {
+      const reply = raw && raw.kind === 'custom' ? sounds.customSound(gameDir(), raw.file) : await sounds.gameSound(raw && raw.id);
+      if (reply.code) dlog('lootfilter: som do jogo falhou', { code: reply.code });
+      return reply.error ? { error: reply.error } : { mime: reply.mime, data: new Uint8Array(reply.data) };
     }),
   );
   ipcMain.handle('lootfilter:apply', call(applyToGame));

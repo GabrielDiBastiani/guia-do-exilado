@@ -61,8 +61,20 @@ export function describeIntent(i: LootfilterIntent): { key: string; params: Reco
       return { key: 'lf.chg.threshold', params: { cond: i.condition, op: i.operator, value: String(i.value) } };
     case 'set-action':
       return { key: 'lf.chg.look', params: {} };
+    case 'set-sound':
+      if (!i.sound) return { key: 'lf.chg.soundOff', params: {} };
+      return i.sound.kind === 'game'
+        ? { key: 'lf.chg.soundGame', params: { n: String(i.sound.id), vol: String(i.sound.volume) } }
+        : { key: 'lf.chg.soundCustom', params: { file: i.sound.file, vol: String(i.sound.volume) } };
   }
 }
+
+export const GAME_SOUNDS = Array.from({ length: 16 }, (_, i) => i + 1);
+// Only the sounds the community already knows by name; the others are just "Sound N".
+export const NAMED_SOUNDS = new Set([1, 2, 3, 5, 6]);
+// Same three steps as the Exile-UI volume buttons; the game goes up to 300.
+export const VOLUMES = [100, 200, 300] as const;
+export const DEFAULT_VOLUME = 300;
 
 const rgba = (c: number[] | undefined, fallback: string) =>
   c && c.length >= 3 ? `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c.length > 3 ? (c[3] / 255).toFixed(2) : 1})` : fallback;

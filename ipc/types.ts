@@ -542,6 +542,10 @@ export type LootfilterError =
   | 'invalid'
   | 'too-many'
   | 'write-failed'
+  | 'no-game-sounds'
+  | 'sound-missing'
+  | 'sound-too-big'
+  | 'sound-failed'
   | 'unexpected';
 
 export interface LootfilterTarget {
@@ -555,7 +559,13 @@ export type LootfilterIntent =
   | { type: 'add-base' | 'remove-base'; target: LootfilterTarget; base: string }
   | { type: 'move-base'; target: LootfilterTarget; from: string; base: string }
   | { type: 'set-threshold'; target: LootfilterTarget; condition: string; operator: string; value: number }
-  | { type: 'set-action'; target: LootfilterTarget; action: string; values: string[] };
+  | { type: 'set-action'; target: LootfilterTarget; action: string; values: string[] }
+  | { type: 'set-sound'; target: LootfilterTarget; sound: LootfilterSound | null };
+
+/** `game`: the game's own alert sounds (1 to 16); `custom`: a sound file next to the filter. Volume 0 to 300. */
+export type LootfilterSound = { kind: 'game'; id: number; volume: number } | { kind: 'custom'; file: string; volume: number };
+
+export type LootfilterSoundPick = { kind: 'game'; id: number } | { kind: 'custom'; file: string };
 
 export interface LootfilterStatus {
   gameDir: string | null;
@@ -575,7 +585,7 @@ export interface LootfilterStyle {
   background?: number[];
   fontSize?: number;
   sound?: { id: number; volume: number | null };
-  customSound?: boolean;
+  customSound?: { file: string; volume: number | null };
   effect?: { color: string; temp: boolean };
   minimap?: { size: number; color: string; shape: string };
 }
@@ -616,6 +626,8 @@ export interface ExiladoLootfilterApi {
   reset(types?: string[]): Promise<LootfilterReply<LootfilterView>>;
   apply(): Promise<LootfilterReply<{ written: boolean; sent: boolean; unresolved: number; command: string }>>;
   fetchUpdate(): Promise<LootfilterReply<{ sent: boolean; command: string }>>;
+  sounds(): Promise<LootfilterReply<{ game: boolean; custom: string[] }>>;
+  sound(pick: LootfilterSoundPick): Promise<LootfilterReply<{ mime: string; data: Uint8Array }>>;
   onUpdate(cb: (s: { updateAvailable: boolean }) => void): Unsub;
 }
 

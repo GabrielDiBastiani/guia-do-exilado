@@ -197,3 +197,12 @@
 .trade-result .go .ext {
   color: var(--copper-2);
 }
+
+.copy-note {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  &.ok {
+    color: var(--ok);
+  }
+}

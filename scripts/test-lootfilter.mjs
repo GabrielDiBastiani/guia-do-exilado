@@ -291,6 +291,52 @@ test('style actions: replace, add before Continue, remove', () => {
   assert.doesNotMatch(blockText(filter, 'currency', 't2'), /PlayAlertSound/);
 });
 
+test('sound: game sound replaces the old one in place, keeps the other lines', () => {
+  const before = serializeFilter(sample());
+  const { filter, unresolved } = applyIntents(sample(), [
+    intent({ type: 'set-sound', target: { type: 'currency', tier: 't1' }, sound: { kind: 'game', id: 3, volume: 200 } }),
+  ]);
+  assert.equal(unresolved.length, 0);
+  assert.match(blockText(filter, 'currency', 't1'), /\tSetBackgroundColor 255 255 255 255\n\tPlayAlertSound 3 200\n\tPlayEffect Red/);
+  assert.deepEqual(changedLines(serializeFilter(filter), before), ['\tPlayAlertSound 3 200']);
+});
+
+test('sound: custom file is quoted, none removes every sound line, new sound goes before Continue', () => {
+  const { filter, unresolved } = applyIntents(sample(), [
+    intent({ type: 'set-sound', target: { type: 'currency', tier: 't2' }, sound: { kind: 'custom', file: 'meu som.mp3', volume: 300 } }),
+    intent({ type: 'set-sound', target: { type: 'currency', tier: 't1' }, sound: null }),
+    intent({ type: 'set-sound', target: { type: 'decorators->rare', tier: 'border' }, sound: { kind: 'game', id: 16, volume: 100 } }),
+  ]);
+  assert.equal(unresolved.length, 0);
+  assert.match(blockText(filter, 'currency', 't2'), /\tCustomAlertSound "meu som.mp3" 300\n\tMinimapIcon/);
+  assert.doesNotMatch(blockText(filter, 'currency', 't2'), /PlayAlertSound/);
+  assert.doesNotMatch(blockText(filter, 'currency', 't1'), /AlertSound/);
+  assert.match(blockText(filter, 'decorators->rare', 'border'), /\tPlayAlertSound 16 100\n\tContinue$/);
+  const t2 = buildView(filter).categories.find((c) => c.id === 'currency').tiers.find((t) => t.tier === 't2');
+  assert.deepEqual(t2.style.customSound, { file: 'meu som.mp3', volume: 300 });
+});
+
+test('sound: a missing tier is reported, bad sounds are refused', () => {
+  const { unresolved } = applyIntents(sample(), [
+    intent({ type: 'set-sound', target: { type: 'currency', tier: 'gone' }, sound: { kind: 'game', id: 1, volume: 300 } }),
+  ]);
+  assert.equal(unresolved[0].reason, 'tier-missing');
+  const target = { type: 'currency', tier: 't1' };
+  for (const sound of [
+    { kind: 'game', id: 0, volume: 100 },
+    { kind: 'game', id: 17, volume: 100 },
+    { kind: 'game', id: 1, volume: 301 },
+    { kind: 'game', id: 1.5, volume: 100 },
+    { kind: 'custom', file: '../x.mp3', volume: 100 },
+    { kind: 'custom', file: 'C:\\x.mp3', volume: 100 },
+    { kind: 'custom', file: 'a"b.mp3', volume: 100 },
+    { kind: 'custom', file: 'x.exe', volume: 100 },
+    { kind: 'custom', file: '.mp3', volume: 100 },
+    { kind: 'other', id: 1, volume: 100 },
+    undefined,
+  ]) assert.equal(validateIntent({ type: 'set-sound', target, sound }), null, JSON.stringify(sound));
+});
+
 test('switching a disabled block on and off', () => {
   const on = applyIntents(sample(), [intent({ type: 'set-enabled', target: { type: 'decorators->rare', tier: 'large' }, enabled: true })]);
   const block = on.filter.chunks[findTier(on.filter, 'decorators->rare', 'large')];

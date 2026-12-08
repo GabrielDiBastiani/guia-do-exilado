@@ -214,6 +214,23 @@
   }
 }
 
+// Each column scrolls on its own (the page itself stops scrolling); the columns of the vendor live in child components.
+@media (min-width: 901px) {
+  .vendor-create.split {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .vendor-create.split > .col,
+  :host-context(.vendor-create.split) .col {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 .col {
   min-width: 0;
   padding: 4px 22px 18px;

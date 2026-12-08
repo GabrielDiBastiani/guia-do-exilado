@@ -102,4 +102,4 @@ function findClientLogs(folders = gameFolders()) {
   return rankClientLogs(found);
 }
 
-module.exports = { findClientLogs, rankClientLogs };
+module.exports = { findClientLogs, rankClientLogs, gameFolders };

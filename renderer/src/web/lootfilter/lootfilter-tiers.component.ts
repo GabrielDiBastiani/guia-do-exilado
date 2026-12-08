@@ -4,6 +4,7 @@ import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { FilterGroup } from './lootfilter-groups';
 import { GAME_COLORS, MINIMAP_SHAPES, classIcon, lookOf, sizeClass, tierId, tierName } from './lootfilter-text';
+import { LootfilterSoundComponent } from './lootfilter-sound.component';
 import { LootfilterState } from './lootfilter.state';
 
 const PEEK = 4;
@@ -22,7 +23,7 @@ interface ItemMenu {
 
 @Component({
   selector: 'app-lootfilter-tiers',
-  imports: [TPipe, IconComponent],
+  imports: [TPipe, IconComponent, LootfilterSoundComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './lootfilter-tiers.component.html',
   styleUrls: ['./shared.scss', './lootfilter-tiers.component.scss'],

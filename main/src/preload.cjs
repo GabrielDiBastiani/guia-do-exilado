@@ -172,6 +172,8 @@ contextBridge.exposeInMainWorld('exilado', {
     reset: (categories) => ipcRenderer.invoke('lootfilter:reset', categories),
     apply: () => ipcRenderer.invoke('lootfilter:apply'),
     fetchUpdate: () => ipcRenderer.invoke('lootfilter:fetch-update'),
+    sounds: () => ipcRenderer.invoke('lootfilter:sounds'),
+    sound: (pick) => ipcRenderer.invoke('lootfilter:sound', pick),
     onUpdate: on('lootfilter:update'),
   },
   pobTrader: {

@@ -45,6 +45,22 @@ const ACTION_RULES = {
   MinimapIcon: (v) => v.length === 3 && intIn(0, 2)(v[0]) && WORD_RE.test(v[1]) && WORD_RE.test(v[2]),
 };
 
+const SOUND_KEYS = ['PlayAlertSound', 'PlayAlertSoundPositional', 'CustomAlertSound', 'CustomAlertSoundOptional'];
+const SOUND_IDS = 16;
+const VOLUME_MAX = 300;
+// The game looks for custom sounds next to the filter: a plain file name, never a path.
+const SOUND_FILE_RE = /^[^\\/:*?"<>|\u0000-\u001f]{1,100}\.(mp3|wav|ogg)$/i;
+const isSoundFile = (f) => typeof f === 'string' && SOUND_FILE_RE.test(f) && !f.startsWith('.') && f.trim() === f;
+const volumeOk = (v) => Number.isInteger(v) && v >= 0 && v <= VOLUME_MAX;
+
+function cleanSound(raw) {
+  if (raw === null) return null;
+  if (!raw || typeof raw !== 'object' || !volumeOk(raw.volume)) return undefined;
+  if (raw.kind === 'game' && Number.isInteger(raw.id) && raw.id >= 1 && raw.id <= SOUND_IDS) return { kind: 'game', id: raw.id, volume: raw.volume };
+  if (raw.kind === 'custom' && isSoundFile(raw.file)) return { kind: 'custom', file: raw.file, volume: raw.volume };
+  return undefined;
+}
+
 const isName = (v) => typeof v === 'string' && NAME_RE.test(v);
 const cleanTarget = (t) => (t && typeof t === 'object' && isName(t.type) && isName(t.tier) ? { type: t.type, tier: t.tier } : null);
 const cleanBase = (b) =>
@@ -83,6 +99,10 @@ function validateIntent(raw) {
       const values = Array.isArray(raw.values) ? raw.values.map(String) : null;
       if (!rule || !values || (values.length && !rule(values))) return null;
       return { type: raw.type, target, action: raw.action, values };
+    }
+    case 'set-sound': {
+      const sound = cleanSound(raw.sound);
+      return sound === undefined ? null : { type: raw.type, target, sound };
     }
     default:
       return null;
@@ -229,9 +249,27 @@ function applyOne(filter, intent) {
       const at = continueAt > 0 ? continueAt : block.lines.length;
       return put(insertLine(block, at, formatLine(newLinePrefix(block), intent.action, '', intent.values, false)));
     }
+    case 'set-sound':
+      return put(withSound(block, intent.sound));
     default:
       return { reason: 'unknown' };
   }
+}
+
+// One alert per tier: every sound line goes and the chosen one takes the place of the first (positional stays positional).
+function withSound(block, sound) {
+  const found = block.actions.filter((a) => SOUND_KEYS.includes(a.key));
+  let next = block;
+  for (const a of [...found].sort((x, y) => y.line - x.line)) next = removeLine(next, a.line);
+  if (!sound) return next;
+  const positional = found.length > 0 && found[0].key === 'PlayAlertSoundPositional';
+  const line =
+    sound.kind === 'game'
+      ? formatLine(newLinePrefix(next), positional ? 'PlayAlertSoundPositional' : 'PlayAlertSound', '', [String(sound.id), String(sound.volume)], false)
+      : formatLine(newLinePrefix(next), 'CustomAlertSound', '', [sound.file], true) + ' ' + sound.volume;
+  const continueAt = next.lines.findIndex((l, i) => i > 0 && (parseBodyLine(l.text, next.enabled) || {}).key === 'Continue');
+  const at = found.length ? Math.min(found[0].line, next.lines.length) : continueAt > 0 ? continueAt : next.lines.length;
+  return insertLine(next, at, line);
 }
 
 function applyIntents(filter, intents) {
@@ -245,4 +283,4 @@ function applyIntents(filter, intents) {
   return { filter: current, unresolved };
 }
 
-Object.assign(exports, { validateIntent, applyIntents, THRESHOLD_KEYS });
+Object.assign(exports, { validateIntent, applyIntents, isSoundFile, THRESHOLD_KEYS });

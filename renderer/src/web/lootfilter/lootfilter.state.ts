@@ -6,6 +6,8 @@ import {
   type LootfilterError,
   type LootfilterIntent,
   type LootfilterReply,
+  type LootfilterSound,
+  type LootfilterSoundPick,
   type LootfilterStatus,
   type LootfilterTier,
   type LootfilterView,
@@ -24,6 +26,10 @@ export const HELP = 'help';
 const TOAST_MS = 5000;
 const MIN_QUERY = 2;
 const MAX_HITS = 80;
+const SOUNDS_GAP_MS = 2000;
+// The game's 300 is loud; the preview stays below the app's other sounds.
+const PREVIEW_GAIN = 0.6;
+const VOLUME_MAX = 300;
 
 export interface BaseHit {
   base: string;
@@ -50,6 +56,11 @@ export class LootfilterState {
   readonly query = signal('');
   readonly toast = signal('');
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly sounds = signal<{ game: boolean; custom: string[] }>({ game: false, custom: [] });
+  private soundsAt = 0;
+  private readonly soundUrls = new Map<string, Promise<string>>();
+  private previewSeq = 0;
+  private playing: HTMLAudioElement | null = null;
 
   readonly groups = computed(() => {
     const v = this.view();
@@ -134,6 +145,61 @@ export class LootfilterState {
   removeBase(tier: LootfilterTier, base: string): Promise<void> {
     if (!this.lastBaseOk(tier)) return Promise.resolve();
     return this.edit({ type: 'remove-base', target: { type: tier.type, tier: tier.tier }, base });
+  }
+
+  // True when the filter took the change (busy or refused: false).
+  async setSound(tier: LootfilterTier, sound: LootfilterSound | null): Promise<boolean> {
+    if (this.busy()) return false;
+    await this.edit({ type: 'set-sound', target: { type: tier.type, tier: tier.tier }, sound });
+    return !this.error();
+  }
+
+  // Read again when a tier opens, so a sound file the player just dropped in the folder shows up.
+  async loadSounds(): Promise<void> {
+    if (Date.now() - this.soundsAt < SOUNDS_GAP_MS) return;
+    this.soundsAt = Date.now();
+    // A file the player replaced must not keep playing the old cached copy.
+    for (const [key, url] of this.soundUrls)
+      if (key.startsWith('c')) {
+        void url.then((u) => u && URL.revokeObjectURL(u));
+        this.soundUrls.delete(key);
+      }
+    const r = await this.api.sounds();
+    if (!isError(r)) this.sounds.set(r);
+  }
+
+  // Never kept on disk: the game's sounds are read from the installed game each time the tab is opened.
+  async preview(pick: LootfilterSoundPick, volume: number): Promise<void> {
+    const seq = ++this.previewSeq;
+    const key = pick.kind === 'game' ? `g${pick.id}` : `c${pick.file}`;
+    let url = this.soundUrls.get(key);
+    if (!url) {
+      url = this.fetchSound(pick);
+      this.soundUrls.set(key, url);
+    }
+    const src = await url;
+    if (!src) {
+      this.soundUrls.delete(key);
+      return;
+    }
+    // A slow first read must not cut off a sound picked after it.
+    if (seq !== this.previewSeq) return;
+    this.playing?.pause();
+    const audio = new Audio(src);
+    audio.volume = Math.max(0, Math.min(1, (volume / VOLUME_MAX) * PREVIEW_GAIN));
+    this.playing = audio;
+    audio.play().catch((err: unknown) => {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) this.say(this.i18n.t('lf.err.sound-failed'));
+    });
+  }
+
+  private async fetchSound(pick: LootfilterSoundPick): Promise<string> {
+    const r = await this.api.sound(pick);
+    if (isError(r)) {
+      this.say(this.i18n.t('lf.err.' + (r ? r.error : 'unexpected')));
+      return '';
+    }
+    return URL.createObjectURL(new Blob([r.data as BlobPart], { type: r.mime }));
   }
 
   readonly dragging = signal<{ base: string; from: LootfilterTier } | null>(null);
@@ -226,7 +292,11 @@ export class LootfilterState {
     const unsub = bridge.lootfilter.onUpdate((s) => {
       if (s?.updateAvailable !== this.status()?.updateAvailable && this.loaded()) void this.refresh();
     });
-    inject(DestroyRef).onDestroy(unsub);
+    inject(DestroyRef).onDestroy(() => {
+      unsub();
+      this.playing?.pause();
+      for (const url of this.soundUrls.values()) void url.then((u) => u && URL.revokeObjectURL(u));
+    });
   }
 
   async start(): Promise<void> {

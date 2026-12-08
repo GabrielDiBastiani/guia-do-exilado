@@ -63,7 +63,7 @@ function priceZoom() {
 const PRICE_FONT_BOOST = 1.07;
 
 function priceWidth() {
-  return Math.round((441 / PRICE_FONT_BOOST) * priceZoom());
+  return Math.round((463 / PRICE_FONT_BOOST) * priceZoom());
 }
 
 // Zone layouts, gems and runes use plain kindZoom: their text follows the price window through overlay-type.scss.
