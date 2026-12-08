@@ -32,6 +32,8 @@ function blockText(b: GuideBlock): string {
       return b.label + ' ' + b.pattern + ' ' + (b.note ?? '');
     case 'image':
       return b.alt + ' ' + (b.caption ?? '');
+    case 'video':
+      return b.title + ' ' + (b.meta ?? '') + ' ' + b.label;
     default:
       return '';
   }

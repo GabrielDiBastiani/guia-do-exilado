@@ -8,12 +8,13 @@ import { GuideCodeComponent } from './guide-code.component';
 import { GuideFlowComponent } from './guide-flow.component';
 import { GuideIconsService } from './guide-icons.service';
 import { type GuideChapter } from './guide-types';
+import { GuideVideoComponent } from './guide-video.component';
 import { GuidesState } from './guides.state';
 
 @Component({
   selector: 'app-guide-chapter',
   host: { style: 'display: contents' },
-  imports: [TPipe, IconComponent, DecisionTreeComponent, GuideFlowComponent, GuideCodeComponent],
+  imports: [TPipe, IconComponent, DecisionTreeComponent, GuideFlowComponent, GuideCodeComponent, GuideVideoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './guide-chapter.component.html',
   styleUrl: './guide-chapter.component.scss',

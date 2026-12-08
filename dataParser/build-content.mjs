@@ -12,9 +12,9 @@ const CREATOR_KEYS = ['id', 'name', 'youtube', 'twitch', 'mobalytics', 'maxroll'
 const GUIDE_KEYS = ['format', 'order', 'notes', 'id', 'title', 'category', 'level', 'desc', 'creator', 'readMin', 'cover', 'about', 'chapters'];
 const CATEGORIES = ['campanha', 'endgame', 'farm', 'crafting', 'economia'];
 const LEVELS = ['iniciante', 'intermediario', 'avancado'];
-const BLOCKS = ['p', 'h', 'rarity', 'cur', 'flow', 'callout', 'table', 'image', 'code', 'tree', 'goto', 'links'];
+const BLOCKS = ['p', 'h', 'rarity', 'cur', 'flow', 'callout', 'table', 'image', 'code', 'tree', 'goto', 'links', 'video'];
 const BLOCK_LISTS = { rarity: ['items'], cur: ['items'], links: ['items'], table: ['head', 'rows'] };
-const BLOCK_FIELDS = { flow: ['before', 'after', 'cur'], code: ['label', 'pattern'], goto: ['label', 'route'], image: ['src'] };
+const BLOCK_FIELDS = { flow: ['before', 'after', 'cur'], code: ['label', 'pattern'], goto: ['label', 'route'], image: ['src'], video: ['url', 'thumb', 'title', 'label'] };
 
 export function buildContent({ write = true } = {}) {
   const errors = [];
@@ -96,6 +96,8 @@ export function buildContent({ write = true } = {}) {
         for (const k of BLOCK_LISTS[x.t] ?? []) if (!Array.isArray(x[k])) fail(where, `${id}: bloco "${x.t}" sem a lista "${k}"`);
         for (const k of BLOCK_FIELDS[x.t] ?? []) if (!x[k]) fail(where, `${id}: bloco "${x.t}" sem "${k}"`);
         if (x.t === 'links' && Array.isArray(x.items)) for (const l of x.items) if (!/^https:\/\/\S+$/.test(l?.url ?? '')) fail(where, `${id}: todo link precisa começar com https://`);
+        if (x.t === 'video' && !/^https:\/\/\S+$/.test(x.url ?? '')) fail(where, `${id}: o link do vídeo precisa começar com https://`);
+        if (x.t === 'video') return { ...x, thumb: image(where, folder, x.thumb) };
         return x.t === 'image' ? { ...x, src: image(where, folder, x.src) } : x;
       });
     const chapters = (g.chapters ?? []).map((c) => ({ ...c, blocks: blocks(c.id, c.blocks) }));
@@ -123,6 +125,7 @@ export function buildContent({ write = true } = {}) {
         if (x.t === 'code' && (x.pattern !== y.pattern || x.patternPt !== y.patternPt)) fail(where, `a busca do bloco ${j + 1} não pode mudar entre idiomas`);
         if (x.t === 'goto' && x.route !== y.route) fail(where, `o atalho do bloco ${j + 1} não pode mudar entre idiomas`);
         if ((x.t === 'cur' || x.t === 'rarity') && x.items.length !== y.items.length) fail(where, `lista do bloco ${j + 1} com tamanho diferente`);
+        if (x.t === 'video' && (x.url !== y.url || x.thumb !== y.thumb)) fail(where, `o vídeo do bloco ${j + 1} não pode mudar entre idiomas`);
         if (x.t === 'links' && x.items.map((l) => l.url).join() !== y.items.map((l) => l.url).join()) fail(where, 'links diferentes no inglês');
       });
     });

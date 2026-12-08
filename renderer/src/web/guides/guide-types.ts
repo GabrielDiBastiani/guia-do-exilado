@@ -26,7 +26,8 @@ export type GuideBlock =
   | { t: 'code'; label: string; pattern: string; /** '' = does not exist yet. */ patternPt?: string; note?: string }
   | { t: 'tree' }
   | { t: 'goto'; label: string; route: string }
-  | { t: 'links'; items: { label: string; url: string }[] };
+  | { t: 'links'; items: { label: string; url: string }[] }
+  | { t: 'video'; url: string; thumb: string; title: string; meta?: string; label: string };
 
 export interface GuideChapter {
   id: string;
