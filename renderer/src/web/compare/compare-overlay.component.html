@@ -29,6 +29,13 @@
         </div>
       }
 
+      @case ('no-pob') {
+        <div class="state warn">
+          <b>{{ 'compare.noPob.title' | t }}</b>
+          <p>{{ 'compare.noPob.body' | t }}</p>
+        </div>
+      }
+
       @case ('error') {
         <div class="state bad">
           <b>{{ errorTitle() }}</b>

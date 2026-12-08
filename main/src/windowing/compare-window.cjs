@@ -93,10 +93,8 @@ function placeCompareWindow(keepTop = false) {
 function resolveActivePobProfile() {
   const pobCfg = shared.config?.pob || {};
   const list = Array.isArray(pobCfg.profiles) ? pobCfg.profiles : [];
-  if (!list.length) return null;
-  const active = list.find((p) => p && p.id === pobCfg.activeProfileId && p.xmlPath);
-  if (active) return active;
-  return list.find((p) => p && p.xmlPath) || null;
+  // Only the active build (the followed one): no other build stands in for it.
+  return list.find((p) => p && p.id === pobCfg.activeProfileId && p.xmlPath) || null;
 }
 
 function emitCompareState(payload) {
@@ -163,7 +161,8 @@ async function showCompare(text) {
   shared.compareWin.showInactive();
   startCompareWatch();
 
-  if (!prof?.xmlPath) return emit({ status: 'no-build', profileName: '', context: 'MAP' });
+  // Following a build with no PoB (Maxroll, most of Mobalytics): the card says so instead of "no build".
+  if (!prof?.xmlPath) return emit({ status: shared.config?.follow?.activeId ? 'no-pob' : 'no-build', profileName: '', context: 'MAP' });
   let evalText = text;
   if (isPtItem(text)) {
     const translated = await askTranslation(mySeq, emit);
@@ -348,7 +347,6 @@ function takePendingCompare() {
 Object.assign(exports, {
   isCompareVisible,
   hasPendingCompare,
-  compareRequested,
   compareRequestAge,
   takePendingCompare,
   showCompare,

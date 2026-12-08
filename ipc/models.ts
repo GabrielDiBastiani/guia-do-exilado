@@ -70,6 +70,79 @@ export interface PobBuildProfile {
   updatedAt?: number;
 }
 
+// Followed build (Minha build tab): the same shape for every source; saved by the main process in userData/follow/<id>.json.
+export type FollowSourceKind = 'pob' | 'pobbin' | 'paste' | 'ninja' | 'maxroll' | 'mobalytics';
+
+export interface FollowGem {
+  name: string;
+  support: boolean;
+  level: number | null;
+  // Game id ("Metadata/Items/Gems/SkillGemIceShot") when the source has it.
+  gameId: string;
+}
+
+export interface FollowGroup {
+  label: string;
+  enabled: boolean;
+  gems: FollowGem[];
+}
+
+export type FollowSlot = 'weapon' | 'offhand' | 'helmet' | 'body' | 'gloves' | 'boots' | 'amulet' | 'ring1' | 'ring2' | 'ring3' | 'belt' | `flask${number}` | `charm${number}`;
+
+export interface FollowItem {
+  slot: FollowSlot;
+  name: string;
+  base: string;
+  rarity: 'normal' | 'magic' | 'rare' | 'unique' | string;
+  // The first implicitCount lines are implicits.
+  mods: string[];
+  implicitCount: number;
+}
+
+export interface FollowTree {
+  version: string;
+  classId?: number;
+  ascendClassId?: number;
+  nodes: number[];
+}
+
+export interface FollowStage {
+  id: string;
+  title: string;
+  // Start level: from the source or the title; act = "Act 2" in the title (turned into a level with areas.json); userLevel wins over both.
+  level: number | null;
+  levelFrom: 'source' | 'title' | null;
+  act: number | null;
+  userLevel: number | null;
+  // The player skipped it (a branch of the build they do not take): no stage, notice, Caps or Alt+T for it.
+  skipped?: boolean;
+  groups: FollowGroup[];
+  tree: FollowTree | null;
+  items: FollowItem[];
+  notes: string;
+}
+
+export interface FollowBuild {
+  format: 1;
+  id: string;
+  name: string;
+  className: string;
+  ascendancy: string;
+  source: { kind: FollowSourceKind; url: string };
+  importedAt: number;
+  notes: string;
+  stages: FollowStage[];
+  // The Upgrader build (PoB file) this build is; null when the source has no PoB (Maxroll, most of Mobalytics).
+  pob?: FollowPobLink | null;
+}
+
+export interface FollowPobLink {
+  profileId: string;
+  xmlPath: string;
+  // File time when the stages were read: a newer file (edited in PoB2) rebuilds them.
+  mtimeMs: number;
+}
+
 export interface PobConfig {
   enabled: boolean;
   pobPath: string;
@@ -117,6 +190,7 @@ export interface AppConfig {
     passiveTree: string;
     stashPrices: string;
     runeshape: string;
+    followBuild: string;
     gemSetPrev: string;
     gemSetNext: string;
     treePrev: string;
@@ -148,6 +222,10 @@ export interface AppConfig {
 
   // --- slot: runes ---
   runes: { enabled: boolean; pos?: { x: number; y: number } | null; pinned?: boolean };
+
+  // --- slot: follow ---
+  // activeId = followed build file in userData/follow; notify = in-game notice when the character reaches a new stage.
+  follow: { enabled: boolean; activeId: string; notify: boolean; pos?: { x: number; y: number } | null; pinned?: boolean };
 
   price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; defaultAll: boolean };
   pob: PobConfig;
@@ -302,7 +380,7 @@ export interface PersistedState {
   history: TimerRun[];
 }
 
-export type OverlaySizeKind = 'hud' | 'alarm' | 'note' | 'price' | 'compare' | 'layouts' | 'gems' | 'tree' | 'stash' | 'runes';
+export type OverlaySizeKind = 'hud' | 'alarm' | 'note' | 'price' | 'compare' | 'layouts' | 'gems' | 'tree' | 'stash' | 'runes' | 'follow' | 'notice';
 
 export interface LayoutArea {
   areaId: string;

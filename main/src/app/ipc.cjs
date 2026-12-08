@@ -27,6 +27,9 @@ const stashWindow = require('../windowing/stash-window.cjs');
 // --- slot: runes ---
 const runesWindow = require('../windowing/runes-window.cjs');
 
+// --- slot: follow ---
+const followWindow = require('../windowing/follow-window.cjs');
+
 // --- slot: anoints ---
 const anointsIpc = require('../anoints/anoints-ipc.cjs');
 
@@ -55,6 +58,9 @@ function registerAppIpc() {
     // --- slot: runes ---
     if (next.runes && typeof next.runes === 'object') next.runes = { ...next.runes, pos: prev?.runes?.pos ?? null, pinned: prev?.runes?.pinned === true };
 
+    // --- slot: follow ---
+    if (next.follow && typeof next.follow === 'object') next.follow = { ...next.follow, activeId: prev?.follow?.activeId ?? '', pos: prev?.follow?.pos ?? null, pinned: prev?.follow?.pinned === true };
+
     // --- slot: anoints ---
     // A save built just before the omnikey count arrived keeps the new count.
     if (next.anoints && typeof next.anoints === 'object' && anointsIpc.staleStock(next.anoints.stock)) {
@@ -65,7 +71,7 @@ function registerAppIpc() {
     shared.configStore.write(shared.config);
     if (prev?.ui?.lang !== shared.config?.ui?.lang) trayMenu.applyLang();
     if (prev?.log?.file !== shared.config?.log?.file || prev?.log?.character !== shared.config?.log?.character) logSession.startWatcher();
-    const switched = ['price', 'pob', 'layouts', 'gems', 'tree', 'stash', 'runes'].some((k) => prev?.[k]?.enabled !== shared.config?.[k]?.enabled);
+    const switched = ['price', 'pob', 'layouts', 'gems', 'tree', 'stash', 'runes', 'follow'].some((k) => prev?.[k]?.enabled !== shared.config?.[k]?.enabled);
     if (switched || JSON.stringify(prev?.hotkeys) !== JSON.stringify(shared.config?.hotkeys) || prev?.itemInfo?.omnikey !== shared.config?.itemInfo?.omnikey) hotkeys.registerHotkeys();
     clipboardWatch.startClipboardWatch();
     const layoutChanged = (prev?.hud?.layout || 'panel') !== (shared.config?.hud?.layout || 'panel');
@@ -84,6 +90,9 @@ function registerAppIpc() {
 
       // --- slot: runes ---
       runesWindow.resizeRunesWindow();
+
+      // --- slot: follow ---
+      followWindow.resizeFollowWindow();
 
       if (shared.hudWin) {
         const b = shared.hudWin.getBounds();

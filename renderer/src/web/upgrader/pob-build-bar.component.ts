@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import type { PobContext } from '../background/models';
 import { PobService } from '../background/pob.service';
 import { I18n, TPipe } from '../i18n/i18n';
@@ -21,8 +21,11 @@ export class PobBuildBarComponent {
 
   protected readonly stats = computed(() => barStats(this.pob.loadedBuild(), this.i18n));
 
+  // Picking another build here follows it too; the build list handles it (and shows when it fails).
+  readonly pick = output<string>();
+
   protected selectBuild(id: string): void {
-    void this.pob.selectProfile(id);
+    this.pick.emit(id);
   }
 
   protected setContext(context: PobContext): void {

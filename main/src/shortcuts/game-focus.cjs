@@ -37,6 +37,10 @@ const stashWindow = require('../windowing/stash-window.cjs');
 // --- slot: runes ---
 const runesWindow = require('../windowing/runes-window.cjs');
 
+// --- slot: follow ---
+const followWindow = require('../windowing/follow-window.cjs');
+const noticeWindow = require('../windowing/notice-window.cjs');
+
 const widgets = require('../windowing/widgets.cjs');
 const { showOverlay, hideOverlay } = require('../windowing/overlay-show.cjs');
 
@@ -44,7 +48,7 @@ const { showOverlay, hideOverlay } = require('../windowing/overlay-show.cjs');
 function focusedOwnWindow() {
   const win = BrowserWindow.getFocusedWindow();
   if (!win) return '';
-  const roles = { mainWin: 'principal', hudWin: 'hud', itemWin: 'item', macroWin: 'macros', regexWin: 'regex', priceWin: 'preço', priceTipWin: 'preço-dica', compareWin: 'comparar', layoutWin: 'layouts', gemsWin: 'gemas', treeWin: 'árvore', stashWin: 'baú', runesWin: 'runas' };
+  const roles = { mainWin: 'principal', hudWin: 'hud', itemWin: 'item', macroWin: 'macros', regexWin: 'regex', priceWin: 'preço', priceTipWin: 'preço-dica', compareWin: 'comparar', layoutWin: 'layouts', gemsWin: 'gemas', treeWin: 'árvore', stashWin: 'baú', runesWin: 'runas', followWin: 'build seguida', noticeWin: 'aviso' };
   for (const [key, role] of Object.entries(roles)) if (shared[key] === win) return role;
   if (Object.values(shared.widgetWins || {}).includes(win)) return 'widget';
   return 'outra';
@@ -228,6 +232,8 @@ function pollEnv() {
     // The runes panel has the keyboard while the player types in its search: that is not "away".
     const runesHere = !!fg.poeFocused || runesWindow.isRunesFocused() || runesWindow.isRunesFocusMoving();
     awayHide('runes', shared.runesWin, runesWindow.isRunesOpen() && runesWindow.isRunesPinned(), runesHere);
+    // --- slot: follow ---
+    awayHide('follow', shared.followWin, followWindow.isFollowOpen() && followWindow.isFollowPinned(), !!fg.poeFocused);
   }
   // Pinned layouts stay.
   if (layoutWindow.isLayoutsOpen() && !layoutWindow.isLayoutsPinned() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) {
@@ -258,6 +264,13 @@ function pollEnv() {
     dlog('runas: fechou sozinho', { motivo: 'jogo sem foco' });
     runesWindow.closeRunes();
   }
+
+  // --- slot: follow ---
+  if (followWindow.isFollowOpen() && !followWindow.isFollowPinned() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) {
+    dlog('build seguida: fechou sozinho', { motivo: 'jogo sem foco' });
+    followWindow.closeFollow();
+  }
+  if (noticeWindow.isNoticeShown() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) noticeWindow.hideNotice();
 
   updateGameElevated(fg);
   updateGameMissing(fg);

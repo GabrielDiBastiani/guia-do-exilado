@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PobService } from '../background/pob.service';
+import { FollowService } from '../builds/follow/follow.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { pobInstallState, pobInstallText } from '../background/pob-install';
 import { IconComponent } from '../ui/icon.component';
@@ -32,6 +33,7 @@ const VIEWS: { id: View; icon: string }[] = [
 })
 export class PobBuildsComponent implements OnInit {
   protected pob = inject(PobService);
+  protected follow = inject(FollowService);
   private router = inject(Router);
   private i18n = inject(I18n);
   protected readonly views = VIEWS;
@@ -42,6 +44,7 @@ export class PobBuildsComponent implements OnInit {
   protected readonly editingId = signal('');
   protected readonly editingName = signal('');
   protected readonly incoming = signal<{ raw: string; at: number } | null>(null);
+  protected readonly followFailed = signal(false);
 
   constructor() {
     inject(ActivatedRoute)
@@ -132,7 +135,25 @@ export class PobBuildsComponent implements OnInit {
       this.importName.set('');
       this.importCode.set('');
       this.importOpen.set(false);
+      await this.useProfile(prof.id);
     }
+  }
+
+  protected async addXml(): Promise<void> {
+    const prof = await this.pob.addProfileFromXml();
+    if (prof) await this.useProfile(prof.id);
+  }
+
+  // A build picked here is the followed build too (Minha build tab).
+  protected async useProfile(id: string): Promise<void> {
+    if (this.pob.activeProfile()?.id === id) return;
+    this.followFailed.set(false);
+    const r = await this.follow.followProfile(id);
+    if (!r.ok) this.followFailed.set(true);
+  }
+
+  protected openFollowing(): void {
+    void this.router.navigateByUrl('/minha-build');
   }
 
   protected startRename(id: string, currentName: string): void {

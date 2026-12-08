@@ -44,11 +44,10 @@ export class PobService implements OnDestroy {
 
   readonly pobConfig = computed(() => this.cfg.config().pob);
   readonly profiles = computed(() => this.pobConfig().profiles ?? []);
+  // The build of the followed build (Minha build); none when the followed build has no PoB. No other build stands in for it.
   readonly activeProfile = computed<PobBuildProfile | null>(() => {
-    const list = this.profiles();
-    if (!list.length) return null;
     const id = this.pobConfig().activeProfileId;
-    return list.find((p) => p.id === id && p.xmlPath) ?? list.find((p) => p.xmlPath) ?? list[0] ?? null;
+    return id ? (this.profiles().find((p) => p.id === id && p.xmlPath) ?? null) : null;
   });
   readonly ready = computed(
     () => !!this.pobConfig().pobPath && !!this.activeProfile()?.xmlPath && this.validation()?.valid !== false,
@@ -185,11 +184,9 @@ export class PobService implements OnDestroy {
         ...c.pob,
         // The first build turns the comparison on; the player can still turn it off in Settings.
         enabled: c.pob.profiles?.length ? c.pob.enabled : true,
-        activeProfileId: profile.id,
         profiles: [...(c.pob.profiles ?? []), profile],
       },
     }));
-    await this.loadActiveProfile();
     return profile;
   }
 
@@ -227,21 +224,39 @@ export class PobService implements OnDestroy {
         pob: {
           ...c.pob,
           enabled: c.pob.profiles?.length ? c.pob.enabled : true,
-          activeProfileId: profile.id,
           profiles: [...(c.pob.profiles ?? []), profile],
         },
       }));
+      return profile;
     } finally {
       this.busy.set(false);
     }
-    await this.loadActiveProfile();
-    return this.activeProfile();
   }
 
-  async selectProfile(id: string): Promise<void> {
+  // Only FollowService calls this: the Upgrader build is always the followed one ('' = none).
+  async setActive(id: string): Promise<void> {
     if (this.pobConfig().activeProfileId === id) return;
     this.cfg.patch('pob', { activeProfileId: id });
     await this.loadActiveProfile();
+  }
+
+  // A followed build imported with a PoB file shows in Minhas builds (same id as the link).
+  addLinkedProfile(p: { id: string; name: string; xmlPath: string; sourceUrl: string; className: string; ascendClassName: string }): void {
+    if (this.profiles().some((x) => x.id === p.id)) return;
+    const profile: PobBuildProfile = {
+      id: p.id,
+      name: p.name.slice(0, 50) || 'Build PoB2',
+      sourceKind: 'code',
+      xmlPath: p.xmlPath,
+      sourceRef: p.sourceUrl || undefined,
+      context: 'MAP',
+      meta: { className: p.className, ascendClassName: p.ascendClassName },
+      updatedAt: Date.now(),
+    };
+    this.cfg.update((c) => ({
+      ...c,
+      pob: { ...c.pob, enabled: c.pob.profiles?.length ? c.pob.enabled : true, profiles: [...(c.pob.profiles ?? []), profile] },
+    }));
   }
 
   renameProfile(id: string, name: string): void {
@@ -264,7 +279,8 @@ export class PobService implements OnDestroy {
       await bridge.pob.deleteXml(target.xmlPath);
     }
     const remaining = current.filter((p) => p.id !== id);
-    const nextActive = this.pobConfig().activeProfileId === id ? remaining[0]?.id ?? '' : this.pobConfig().activeProfileId;
+    // Deleting the followed build's PoB leaves no Upgrader build (FollowService then stops following it).
+    const nextActive = this.pobConfig().activeProfileId === id ? '' : this.pobConfig().activeProfileId;
     this.cfg.patch('pob', { activeProfileId: nextActive, profiles: remaining });
     if (nextActive) {
       await this.loadActiveProfile();

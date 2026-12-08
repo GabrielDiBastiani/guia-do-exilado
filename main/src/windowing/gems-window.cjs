@@ -1,10 +1,8 @@
 'use strict';
 // Click on a group or gem = one search pasted (Ctrl+F, Ctrl+V); Q/E are only read, never taken from the game.
 // Nothing is read from the screen: the gem comes from the copied text and the groups from the player's build file.
-const fs = require('node:fs');
 const { BrowserWindow, screen, globalShortcut, clipboard, ipcMain } = require('electron');
 const { foregroundInfo, sendCtrlTap, isKeyDown } = require('../app/win32.cjs');
-const { parseSkillSets, isPobXml } = require('../pob/pob-build-data.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { PRELOAD } = require('../app/constants.cjs');
@@ -38,8 +36,6 @@ const PASTE_WAIT_BEFORE_PASTE = 45;
 /** A double click does not paste twice. */
 const PASTE_GAP_MS = 800;
 let lastPasteAt = 0;
-// Same limit as pob/pob-ipc.cjs.
-const MAX_BUILD_BYTES = 16 * 1024 * 1024;
 const VK_CONTROL = 0x11;
 const VK_ALT = 0x12;
 
@@ -50,53 +46,31 @@ function setKeys() {
 let stopSetKeys = null;
 let escBound = false;
 let stopOutsideWatch = null;
-let buildCheck = { key: '', ok: false };
 let othersTimer = null;
 let showFallback = null;
 
+// The gems panel reads the followed build (Minha build tab), which is also the Upgrader build.
+function followedBuild() {
+  try {
+    return require('../follow/follow-ipc.cjs').activeBuild();
+  } catch (err) {
+    dlog('gemas: build seguida não lida', { code: err?.code || 'erro' });
+    return null;
+  }
+}
+
 function hasBuild() {
-  const profiles = Array.isArray(shared.config?.pob?.profiles) ? shared.config.pob.profiles : [];
-  return profiles.some((p) => {
-    if (!p || typeof p.xmlPath !== 'string' || !p.xmlPath) return false;
-    try {
-      return fs.existsSync(p.xmlPath);
-    } catch {
-      return false;
-    }
-  });
+  return Boolean(shared.config?.follow?.activeId);
 }
 
 function routeEnabled() {
   return shared.config?.gems?.enabled !== false && hasBuild();
 }
 
-// Same choice as buildData in pob/pob-ipc.cjs.
-function activeProfile() {
-  const pob = shared.config?.pob || {};
-  const list = Array.isArray(pob.profiles) ? pob.profiles.filter((p) => p && typeof p.xmlPath === 'string' && p.xmlPath) : [];
-  const id = String(pob.activeProfileId || '');
-  return list.find((p) => p.id === id) || list[0] || null;
-}
-
 function buildHasGroups() {
-  const profile = activeProfile();
-  if (!profile) return false;
-  try {
-    const st = fs.statSync(profile.xmlPath);
-    const key = `${profile.xmlPath}|${st.size}|${st.mtimeMs}`;
-    if (key === buildCheck.key) return buildCheck.ok;
-    let ok = false;
-    if (st.size <= MAX_BUILD_BYTES) {
-      const xml = fs.readFileSync(profile.xmlPath, 'utf8');
-      ok = isPobXml(xml) && parseSkillSets(xml).some((set) => set.groups.length > 0);
-    }
-    buildCheck = { key, ok };
-    if (!ok) dlog('gemas: build sem grupos', { tamanho: st.size });
-    return ok;
-  } catch (err) {
-    dlog('gemas: build não lida', { code: err?.code || 'erro' });
-    return false;
-  }
+  const ok = Boolean(followedBuild()?.stages.some((s) => s.groups.length > 0));
+  if (!ok) dlog('gemas: build seguida sem grupos de gemas', {});
+  return ok;
 }
 
 function createGemsWindow() {

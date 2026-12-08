@@ -96,6 +96,9 @@ function zoomOf(win) {
   if (win === shared.stashWin) return kindZoom('stash');
   // --- slot: runes ---
   if (win === shared.runesWin) return kindZoom('runes');
+  // --- slot: follow ---
+  if (win === shared.followWin) return kindZoom('follow');
+  if (win === shared.noticeWin) return kindZoom('notice');
   if (win === shared.widgetWins?.alarm) return kindZoom('alarm');
   if (win === shared.widgetWins?.note) return kindZoom('note');
   return overlayZoom();

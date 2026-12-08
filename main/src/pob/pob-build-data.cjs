@@ -19,15 +19,36 @@ function attrsOf(text) {
   return out;
 }
 
+// One pass with indexOf: a lazy regex rescans to the end for every unclosed tag (slow on a broken paste).
+function* tagsOf(xml, tag) {
+  const s = String(xml || '');
+  const open = new RegExp(`<${tag}\\b([^>]*?)(\\/?)>`, 'g');
+  const close = `</${tag}>`;
+  let closed = true;
+  let m;
+  while ((m = open.exec(s))) {
+    if (m[2]) {
+      yield { attrs: m[1], body: '' };
+      continue;
+    }
+    const start = m.index + m[0].length;
+    const end = closed ? s.indexOf(close, start) : -1;
+    if (end < 0) {
+      closed = false;
+      continue;
+    }
+    yield { attrs: m[1], body: s.slice(start, end) };
+    open.lastIndex = end + close.length;
+  }
+}
+
 function block(xml, tag) {
-  const re = new RegExp(`<${tag}\\b([^>]*?)(\\/>|>([\\s\\S]*?)<\\/${tag}>)`);
-  const m = re.exec(String(xml || ''));
-  return m ? { attrs: attrsOf(m[1]), body: m[3] || '' } : null;
+  for (const t of tagsOf(xml, tag)) return { attrs: attrsOf(t.attrs), body: t.body };
+  return null;
 }
 
 function blocks(xml, tag) {
-  const re = new RegExp(`<${tag}\\b([^>]*?)(\\/>|>([\\s\\S]*?)<\\/${tag}>)`, 'g');
-  return [...String(xml || '').matchAll(re)].map((m) => ({ attrs: attrsOf(m[1]), body: m[3] || '' }));
+  return [...tagsOf(xml, tag)].map((t) => ({ attrs: attrsOf(t.attrs), body: t.body }));
 }
 
 function numberOr(v, fallback) {
@@ -96,6 +117,79 @@ function parseTreeSpecs(xml) {
   });
 }
 
+// Lines PoB writes about the item, not its modifiers.
+const ITEM_META = /^(?:Unique ID|Item Level|Quality|LevelReq|Level|Sockets|Rune|Limited to|Radius|Requires|Implicits|Armour|Evasion|Evasion Rating|Energy Shield|Ward|Spirit|Block|Charm Slots|Catalyst|CatalystQuality|Talisman Tier|Has Alt Variant|Selected Variant|Variant|League|Source|Prefix|Suffix|Crafted|Note|Item Class|ArmourBasePercentile|EvasionBasePercentile|EnergyShieldBasePercentile)\b[^:]*:/i;
+const ITEM_FLAGS = /^(?:Corrupted|Mirrored|Fractured Item|Synthesised Item|Sanctified|Unidentified|Split|Desecrated)$/i;
+
+function itemLines(body) {
+  return decodeXml(String(body || '').replace(/<[^>]+>/g, ''))
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+function stripModTags(line) {
+  return line.replace(/^(?:\{[^}]*\}\s*)+/, '').trim();
+}
+
+function parseItem(body) {
+  const lines = itemLines(body);
+  const rarityLine = /^Rarity:\s*(\w+)/i.exec(lines[0] || '');
+  if (!rarityLine) return null;
+  const rarity = rarityLine[1].toLowerCase();
+  let i = 1;
+  const name = lines[i++] || '';
+  const twoLines = (rarity === 'rare' || rarity === 'unique') && lines[i] && !ITEM_META.test(lines[i]) && !ITEM_FLAGS.test(lines[i]);
+  const base = twoLines ? lines[i++] : name;
+  let implicitCount = 0;
+  const mods = [];
+  for (; i < lines.length; i++) {
+    const l = lines[i];
+    const imp = /^Implicits:\s*(\d+)/i.exec(l);
+    if (imp) implicitCount = Number(imp[1]);
+    else if (!ITEM_META.test(l) && !ITEM_FLAGS.test(l)) mods.push(stripModTags(l));
+  }
+  return { name, base, rarity, mods: mods.filter(Boolean), implicitCount: Math.min(implicitCount, mods.length) };
+}
+
+function parseItems(xml) {
+  const items = block(xml, 'Items');
+  if (!items) return { activeSetId: 0, sets: [], byId: new Map() };
+  const byId = new Map();
+  for (const m of tagsOf(items.body, 'Item')) {
+    const id = numberOr(attrsOf(m.attrs).id, 0);
+    const item = parseItem(m.body);
+    if (id && item) byId.set(id, item);
+  }
+  const activeSetId = numberOr(items.attrs.activeItemSet, 1);
+  const sets = blocks(items.body, 'ItemSet').map((s, i) => {
+    const id = numberOr(s.attrs.id, i + 1);
+    const slots = {};
+    for (const m of s.body.matchAll(/<Slot\b([^>]*?)\/?>/g)) {
+      const a = attrsOf(m[1]);
+      const itemId = numberOr(a.itemId, 0);
+      if (itemId && a.name && !/swap/i.test(a.name)) slots[a.name] = itemId;
+    }
+    return { id, title: s.attrs.title || '', active: id === activeSetId, slots };
+  });
+  return { activeSetId, sets, byId };
+}
+
+// PoB colours note text with ^0-^9 and ^xRRGGBB.
+function parseNotes(xml) {
+  const notes = block(xml, 'Notes');
+  if (!notes) return '';
+  return decodeXml(notes.body)
+    .replace(/\^x[0-9a-f]{6}/gi, '')
+    .replace(/\^\d/g, '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.replace(/\s+$/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function parseBuildMeta(xml) {
   const b = block(xml, 'Build');
   const a = b ? b.attrs : {};
@@ -110,4 +204,4 @@ function parseBuildData(xml) {
   return { meta: parseBuildMeta(xml), skillSets: parseSkillSets(xml), treeSpecs: parseTreeSpecs(xml) };
 }
 
-Object.assign(exports, { parseSkillSets, parseTreeSpecs, parseBuildMeta, parseBuildData, isPobXml });
+Object.assign(exports, { parseSkillSets, parseTreeSpecs, parseBuildMeta, parseBuildData, parseItem, parseItems, parseNotes, isPobXml });

@@ -22,6 +22,10 @@ module.exports = {
   // --- slot: runes ---
   runesWin: null,
 
+  // --- slot: follow ---
+  followWin: null,
+  noticeWin: null,
+
   exclusiveOverlays: new Map(),
 
   widgetWins: {},

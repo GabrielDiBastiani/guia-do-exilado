@@ -7,6 +7,7 @@ import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
 import { I18n, TPipe } from '../i18n/i18n';
 import { SettingsState } from './settings.state';
+import { FollowService } from '../builds/follow/follow.service';
 import { ToolsService } from '../tools/tools.service';
 import { SettingsAppearanceComponent } from './settings-appearance.component';
 import { SettingsBehaviorComponent } from './settings-behavior.component';
@@ -31,7 +32,10 @@ interface Block {
 // --- slot: runes ---
 type RunesBlock = 'runes';
 
-type BlockId = 'hud' | 'layouts' | 'item' | 'map' | 'compare' | 'price' | 'alarm' | 'note' | GemsBlock | TreeBlock | StashBlock | RunesBlock;
+// --- slot: follow ---
+type FollowBlock = 'follow';
+
+type BlockId = 'hud' | 'layouts' | 'item' | 'map' | 'compare' | 'price' | 'alarm' | 'note' | GemsBlock | TreeBlock | StashBlock | RunesBlock | FollowBlock;
 interface Block {
   id: BlockId;
   icon: string;
@@ -41,6 +45,8 @@ interface Block {
 const SIZE_MIN = OVERLAY_SIZE_MIN;
 const SIZE_MAX = OVERLAY_SIZE_MAX;
 const RESTORED_MS = 1800;
+// Test delay (5 s) plus the time the notice stays (8 s).
+const NOTICE_TEST_MS = 13_000;
 
 @Component({
   selector: 'app-settings-overlays',
@@ -55,6 +61,16 @@ export class SettingsOverlaysComponent {
   private cfg = inject(ConfigService);
   private i18n = inject(I18n);
   protected readonly tools = inject(ToolsService);
+  private follow = inject(FollowService);
+  // Result of "Testar aviso": waiting for the notice, or no followed build.
+  protected readonly noticeTest = signal<'' | 'wait' | 'none'>('');
+
+  protected testNotice(): void {
+    const state = this.follow.testNotice() ? 'wait' : 'none';
+    this.noticeTest.set(state);
+    // Back to the normal hint once the notice had time to show and leave.
+    setTimeout(() => this.noticeTest.update((k) => (k === state ? '' : k)), state === 'wait' ? NOTICE_TEST_MS : RESTORED_MS);
+  }
 
   protected readonly scaleMin = OVERLAY_SCALE_MIN;
   protected readonly scaleMax = OVERLAY_SCALE_MAX;
@@ -82,6 +98,9 @@ export class SettingsOverlaysComponent {
 
     // --- slot: runes ---
     runes: { id: 'runes', icon: 'coins', title: 'runesov.title' },
+
+    // --- slot: follow ---
+    follow: { id: 'follow', icon: 'swords', title: 'set.follow.title' },
   };
   private readonly open = signal<ReadonlySet<BlockId>>(new Set());
 
@@ -147,11 +166,12 @@ export class SettingsOverlaysComponent {
     this.cfg.patch('pob', { overlayPosition });
   }
 
-  protected resetPosition(kind: 'hud' | 'alarm' | 'note' | 'layouts' | 'gems' | 'runes'): void {
+  protected resetPosition(kind: 'hud' | 'alarm' | 'note' | 'layouts' | 'gems' | 'runes' | 'follow'): void {
     if (kind === 'hud') bridge.hud.resetPosition();
     else if (kind === 'layouts') bridge.layouts.resetPosition();
     else if (kind === 'gems') bridge.gems.resetPosition();
     else if (kind === 'runes') bridge.runes.resetPosition();
+    else if (kind === 'follow') bridge.follow.resetPosition();
     else bridge.widgets.resetPosition(kind);
     this.restored.set(kind);
     setTimeout(() => this.restored.update((k) => (k === kind ? '' : k)), RESTORED_MS);

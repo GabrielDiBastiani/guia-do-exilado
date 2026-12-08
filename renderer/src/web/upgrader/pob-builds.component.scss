@@ -148,6 +148,22 @@
   }
 }
 
+.nopob-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--copper-dim);
+  background: rgba(201, 138, 82, 0.1);
+  color: var(--text);
+  font-size: var(--fs-sm);
+
+  span {
+    flex: 1;
+  }
+}
+
 .err-banner {
   display: flex;
   align-items: center;
@@ -309,6 +325,17 @@ h2 {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    .following {
+      margin-left: 6px;
+      padding: 0 6px;
+      border-radius: 999px;
+      border: 1px solid var(--copper-dim);
+      color: var(--copper-2);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      vertical-align: middle;
+    }
   }
 
   .pmeta {

@@ -162,6 +162,28 @@ contextBridge.exposeInMainWorld('exilado', {
     blur: () => ipcRenderer.send('runes:blur'),
   },
 
+  // --- slot: follow ---
+  follow: {
+    import: (input) => ipcRenderer.invoke('follow:import', String(input ?? '')),
+    active: () => ipcRenderer.invoke('follow:active'),
+    setStageSkip: (stageId, skipped) => ipcRenderer.invoke('follow:stage-skip', String(stageId ?? ''), skipped === true),
+    setStageLevel: (stageId, level) => ipcRenderer.invoke('follow:stage-level', String(stageId ?? ''), level == null ? null : Number(level)),
+    fromProfile: (profileId) => ipcRenderer.invoke('follow:from-profile', String(profileId ?? '')),
+    stop: () => ipcRenderer.invoke('follow:stop'),
+    onChanged: on('follow:changed'),
+    publish: (state) => ipcRenderer.send('follow:publish', state),
+    notify: (notice) => ipcRenderer.send('follow:notify', notice),
+    onState: on('follow:state'),
+    size: (w, h) => ipcRenderer.send('follow:size', w, h),
+    close: () => ipcRenderer.send('follow:close'),
+    dragStart: () => ipcRenderer.send('follow:drag-start'),
+    dragEnd: () => ipcRenderer.send('follow:drag-end'),
+    pin: (pinned) => ipcRenderer.send('follow:pin', !!pinned),
+    resetPosition: () => ipcRenderer.send('follow:reset-position'),
+    onNotice: on('follow:notice'),
+    noticeSize: (w, h) => ipcRenderer.send('follow:notice-size', w, h),
+  },
+
   lootfilter: {
     status: () => ipcRenderer.invoke('lootfilter:status'),
     pickFolder: () => ipcRenderer.invoke('lootfilter:pick-folder'),

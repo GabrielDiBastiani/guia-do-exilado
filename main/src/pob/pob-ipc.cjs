@@ -183,16 +183,16 @@ function registerTraderIpc() {
 
 const MAX_BUILD_BYTES = 16 * 1024 * 1024;
 
-/** The asked profile, else the active one, else the first with a file. */
 function profileFor(profileId) {
   const pob = shared.config?.pob || {};
   const list = Array.isArray(pob.profiles) ? pob.profiles.filter((p) => p && p.xmlPath) : [];
-  const id = String(profileId || pob.activeProfileId || '');
-  return list.find((p) => p.id === id) || list[0] || null;
+  return list.find((p) => p.id === String(profileId)) || null;
 }
 
-/** Only reads the file of a profile the player added, never a path sent by the page. */
+// Without a profile id (Caps on a gem, Alt+T): the followed build, which is also the Upgrader build.
+// Only reads the file of a profile the player added, never a path sent by the page.
 async function buildData(profileId) {
+  if (!profileId) return require('../follow/follow-ipc.cjs').followBuildData();
   const profile = profileFor(profileId);
   if (!profile) return { ok: false, code: 'NO_BUILD', error: tr('Nenhuma build do Path of Building 2 foi adicionada.', 'No Path of Building 2 build was added.') };
   try {
@@ -243,7 +243,10 @@ function registerPobIpc() {
   ipcMain.handle('pob:list-presets', () => shared.pobWorker.listPresets());
   ipcMain.handle('pob:set-preset', (_e, opts) => shared.pobWorker.setPreset(opts && typeof opts === 'object' ? opts : {}));
   ipcMain.handle('pob:evaluate', (_e, opts) => shared.pobWorker.evaluateItem(opts && typeof opts === 'object' ? opts : {}));
-  ipcMain.handle('pob:delete-xml', (_e, filePath) => shared.pobWorker.deleteManagedXml(String(filePath || '')));
+  // Only the main window deletes builds (overlays only read).
+  ipcMain.handle('pob:delete-xml', (e, filePath) =>
+    e.sender === shared.mainWin?.webContents ? shared.pobWorker.deleteManagedXml(String(filePath || '')) : false,
+  );
   registerTraderIpc();
   registerPob2Ipc();
 }

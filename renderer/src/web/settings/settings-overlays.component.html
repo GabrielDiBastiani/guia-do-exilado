@@ -301,6 +301,52 @@
   }
 </section>
 
+<!-- slot: follow -->
+<section class="ov-block" [class.open]="isOpen('follow')">
+  <ng-container *ngTemplateOutlet="blockHead; context: { $implicit: blocks.follow }" />
+  @if (isOpen('follow')) {
+    <div class="ov-body">
+      <label class="set-row">
+        <div class="set-label">
+          <span class="t">{{ 'set.follow.show' | t }}</span>
+          <span class="d">{{ 'set.hk.followBuild.d' | t }}</span>
+        </div>
+        <div class="set-ctrl"><input type="checkbox" class="toggle" [checked]="state.c().follow.enabled" (change)="state.patchBool('follow', 'enabled', $event)" /></div>
+      </label>
+      <div class="sub" [class.off]="!state.c().follow.enabled">
+        <ng-container *ngTemplateOutlet="sizeRow; context: { $implicit: 'follow' }" />
+        <ng-container *ngTemplateOutlet="posRow; context: { $implicit: 'follow' }" />
+        <label class="set-row">
+          <div class="set-label">
+            <span class="t">{{ 'set.follow.notify' | t }}</span>
+            <span class="d">{{ 'set.follow.notify.d' | t }}</span>
+          </div>
+          <div class="set-ctrl"><input type="checkbox" class="toggle" [checked]="state.c().follow.notify" (change)="state.patchBool('follow', 'notify', $event)" /></div>
+        </label>
+        <div class="set-row" [class.off]="!state.c().follow.notify">
+          <div class="set-label">
+            <span class="t">{{ 'set.follow.noticeSize' | t }}</span>
+          </div>
+          <div class="set-ctrl">
+            <input type="range" [min]="sizeMin" [max]="sizeMax" step="0.05" [value]="size('notice')" [attr.aria-label]="'set.follow.noticeSize' | t" (change)="setSize('notice', $any($event.target).value)" />
+            <span class="val">{{ (size('notice') * 100).toFixed(0) }}%</span>
+            <button class="icon-btn" [title]="'set.reset' | t" [attr.aria-label]="'set.reset' | t" (click)="setSize('notice', 1)"><app-icon name="reset" [size]="17" /></button>
+          </div>
+        </div>
+        <div class="set-row" [class.off]="!state.c().follow.notify">
+          <div class="set-label">
+            <span class="t">{{ 'set.follow.test' | t }}</span>
+            <span class="d">{{ (noticeTest() === 'wait' ? 'set.follow.testWait' : noticeTest() === 'none' ? 'set.follow.testNone' : 'set.follow.test.d') | t }}</span>
+          </div>
+          <div class="set-ctrl">
+            <button class="btn small" [disabled]="!state.c().follow.notify" (click)="testNotice()">{{ 'set.follow.testBtn' | t }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</section>
+
 <section class="ov-block" [class.open]="isOpen('compare')">
   <ng-container *ngTemplateOutlet="blockHead; context: { $implicit: blocks.compare }" />
   @if (isOpen('compare')) {

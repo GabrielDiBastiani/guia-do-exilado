@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Router, Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, Routes } from '@angular/router';
 
 export const routes: Routes = [
   { path: 'macros', loadComponent: () => import('./macros/macro-menu.component').then((m) => m.MacroMenuComponent) },
@@ -24,6 +24,10 @@ export const routes: Routes = [
   // --- slot: runes ---
   { path: 'runes', loadComponent: () => import('./runes/runes-overlay.component').then((m) => m.RunesOverlayComponent) },
 
+  // --- slot: follow ---
+  { path: 'follow', loadComponent: () => import('./builds/follow/card/follow-card.component').then((m) => m.FollowCardComponent) },
+  { path: 'notice', loadComponent: () => import('./builds/follow/notice/follow-notice.component').then((m) => m.FollowNoticeComponent) },
+
   {
     path: '',
     loadComponent: () => import('./shell/shell.component').then((m) => m.ShellComponent),
@@ -33,7 +37,13 @@ export const routes: Routes = [
       { path: 'atos', redirectTo: 'campanha' },
       { path: 'mapas', redirectTo: () => inject(Router).parseUrl('/regex?type=maps') },
       { path: 'guias', loadComponent: () => import('./guides/guides.component').then((m) => m.GuidesComponent) },
-      { path: 'builds', loadComponent: () => import('./builds/builds.component').then((m) => m.BuildsComponent) },
+      {
+        path: 'builds',
+        // The followed build used to be a Builds sub-tab (?sub=follow).
+        canActivate: [(r: ActivatedRouteSnapshot) => (r.queryParamMap.get('sub') === 'follow' ? inject(Router).parseUrl('/minha-build') : true)],
+        loadComponent: () => import('./builds/builds.component').then((m) => m.BuildsComponent),
+      },
+      { path: 'minha-build', loadComponent: () => import('./my-build/my-build.component').then((m) => m.MyBuildComponent) },
       { path: 'economia', loadComponent: () => import('./economy/economy.component').then((m) => m.EconomyComponent) },
       { path: 'filtro', loadComponent: () => import('./lootfilter/lootfilter.component').then((m) => m.LootfilterComponent) },
       { path: 'upgrader', loadComponent: () => import('./upgrader/pob-builds.component').then((m) => m.PobBuildsComponent) },

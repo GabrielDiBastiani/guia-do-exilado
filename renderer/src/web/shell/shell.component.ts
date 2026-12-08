@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { bridge } from '../background/bridge';
 import { PobService } from '../background/pob.service';
 import { HudSyncService } from '../leveling/hud-sync.service';
+import { FollowService } from '../builds/follow/follow.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { LevelService } from '../leveling/level.service';
 import { LogWatcherService } from '../background/log-watcher.service';
@@ -55,6 +56,7 @@ export class ShellComponent {
     { path: '/campanha', icon: 'map', label: 'nav.campaign' },
     { path: '/regex', icon: 'search', label: 'nav.regex' },
     { path: '/filtro', icon: 'layers', label: 'nav.lootfilter' },
+    { path: '/minha-build', icon: 'route', label: 'nav.myBuild' },
     { path: '/upgrader', icon: 'swords', label: 'nav.upgrader' },
     { path: '/economia', icon: 'coins', label: 'nav.economy' },
     { path: '/guias', icon: 'book', label: 'nav.guides' },
@@ -64,6 +66,7 @@ export class ShellComponent {
 
   constructor() {
     inject(HudSyncService).init();
+    inject(FollowService).init();
     this.lootfilterNotice.init();
     const pob = inject(PobService);
     const unsub = bridge.pobTrader.onOpenFromItem((payload) => {

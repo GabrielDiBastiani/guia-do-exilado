@@ -53,6 +53,12 @@ const stashWindow = require('./windowing/stash-window.cjs');
 // --- slot: runes ---
 const runesWindow = require('./windowing/runes-window.cjs');
 
+// --- slot: follow ---
+const followWindow = require('./windowing/follow-window.cjs');
+const noticeWindow = require('./windowing/notice-window.cjs');
+const followIpc = require('./follow/follow-ipc.cjs');
+const followPages = require('./follow/page-window.cjs');
+
 // Test-only switches that loosen the focus and clipboard checks never apply to a release build.
 if (app.isPackaged) {
   delete process.env.GDE_SNAPSHOT_DIR;
@@ -117,6 +123,11 @@ function registerIpc() {
 
   // --- slot: runes ---
   runesWindow.registerRunesIpc();
+
+  // --- slot: follow ---
+  followIpc.registerFollowIpc();
+  followWindow.registerFollowWindowIpc();
+  noticeWindow.registerNoticeIpc();
 }
 
 app.on('second-instance', () => mainWindow.showMain());
@@ -125,7 +136,7 @@ app.on('second-instance', () => mainWindow.showMain());
 const APP_URL = /^(gde:\/\/|file:\/\/|data:|https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/)/i;
 app.on('web-contents-created', (_e, wc) => {
   wc.on('will-navigate', (ev, url) => {
-    if (!APP_URL.test(url) && !tradeAuth.isLoginContents(wc)) ev.preventDefault();
+    if (!APP_URL.test(url) && !tradeAuth.isLoginContents(wc) && !followPages.isPageContents(wc)) ev.preventDefault();
   });
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
 });

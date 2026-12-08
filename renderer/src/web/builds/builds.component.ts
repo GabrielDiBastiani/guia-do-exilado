@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { bridge } from '../background/bridge';
 import { TWITCH_PATH, YOUTUBE_PATH } from '../ui/brand-paths';
 import { BuildsService, type BuildEntry, type BuildPurpose, type ContentLang } from './builds.service';
@@ -7,7 +8,12 @@ import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { PageHeadComponent, PageHeadTab } from '../ui/page-head.component';
 import { plainText } from '../background/plain-text';
+import { FollowImportStore } from './follow/follow-import.store';
+import { FollowService } from './follow/follow.service';
 
+
+// Links the app can read into stages (videos cannot).
+const FOLLOWABLE = new Set(['mobalytics', 'maxroll', 'pob']);
 
 const CLASS_ICON: Record<string, string> = {
   Ranger: 'target',
@@ -31,6 +37,9 @@ export class BuildsComponent {
   private readonly i18n = inject(I18n);
   protected readonly svc = inject(BuildsService);
   private readonly game = inject(DataService);
+  private readonly router = inject(Router);
+  private readonly follow = inject(FollowService);
+  protected readonly importer = inject(FollowImportStore);
   protected readonly twitchPath = TWITCH_PATH;
   protected readonly youtubePath = YOUTUBE_PATH;
 
@@ -88,6 +97,8 @@ export class BuildsComponent {
     ...this.classes().map((c) => ({ id: c, label: '', text: this.gn(c) })),
   ]);
 
+  protected readonly activeTab = computed(() => (this.onlyFavs() ? 'fav' : this.cls() || 'all'));
+
   protected selectTab(id: string): void {
     this.onlyFavs.set(id === 'fav');
     this.cls.set(id === 'fav' || id === 'all' ? '' : id);
@@ -115,6 +126,23 @@ export class BuildsComponent {
   protected link(u: string, ev?: Event): void {
     ev?.stopPropagation();
     if (u) void bridge.files.openExternal(u);
+  }
+
+  protected followLink(b: BuildEntry): string {
+    return b.links.find((l) => FOLLOWABLE.has(l.type))?.url ?? '';
+  }
+
+  protected isFollowed(b: BuildEntry): boolean {
+    const url = this.follow.build()?.source.url;
+    return !!url && b.links.some((l) => l.url === url);
+  }
+
+  protected startFollow(b: BuildEntry, ev?: Event): void {
+    ev?.stopPropagation();
+    const url = this.followLink(b);
+    if (!url) return;
+    if (!this.isFollowed(b)) void this.importer.run(url);
+    void this.router.navigateByUrl('/minha-build');
   }
 
   protected fav(id: string, ev?: Event): void {

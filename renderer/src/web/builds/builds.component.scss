@@ -156,6 +156,39 @@
       gap: 4px;
     }
   }
+  .acts {
+    display: flex;
+    gap: 6px;
+    margin-top: 2px;
+    .go {
+      flex: 1;
+      margin-top: 0;
+    }
+  }
+  .follow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: var(--space-xs) var(--space-md);
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-2);
+    font: inherit;
+    cursor: pointer;
+    &:hover:not(:disabled) {
+      border-color: var(--copper);
+      color: var(--copper-2);
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    &.on {
+      border-color: rgba(127, 209, 139, 0.4);
+      color: var(--ok);
+    }
+  }
   .go {
     margin-top: 2px;
     padding: var(--space-xs) 0;
@@ -279,6 +312,11 @@
     &:hover {
       color: var(--copper-2);
     }
+  }
+  .rtop-acts {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-lg);
   }
   .fav {
     color: var(--text-2);

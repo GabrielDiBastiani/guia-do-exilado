@@ -320,7 +320,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'A nota **50** significa que o item é igual ao que você já está usando. Acima de 50, ele é melhor; abaixo, é pior. Se o item deixar alguma resistência abaixo do máximo ou faltar mana, nível ou atributo para usá-lo, o card avisa, mesmo com uma nota alta.',
       },
-      { t: 'tip', text: '**Dica:** na barra de cima você troca a build ativa e escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
+      { t: 'tip', text: '**Dica:** a build do Upgrader é a mesma que você segue na aba **Minha build**. Na barra de cima você troca de build (ela passa a ser seguida) e escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
       { t: 'goto', label: 'Abrir o Upgrader', route: '/upgrader' },
     ],
   },
@@ -386,7 +386,7 @@ export const HELP_PT: HelpSection[] = [
         items: [
           '**Equipamentos e outros itens**: atalhos para a Wiki, o PoE2DB e o Craft of Exile. Com uma build no Upgrader, aparece também o botão para buscar um upgrade.',
           '**Waystones**: a avaliação do mapa, explicada na seção Mapas.',
-          '**Gemas**: os grupos de gemas da sua build. Use [[hk:gemSetPrev]] e [[hk:gemSetNext]] para trocar de grupo e clique numa gema para buscá-la no jogo.',
+          '**Gemas**: os grupos de gemas da build que você segue, na etapa do seu nível. Use [[hk:gemSetPrev]] e [[hk:gemSetNext]] para trocar de grupo e clique numa gema para buscá-la no jogo.',
           '**Emoções (Liquid Ire e as outras)**: a quantidade vai direto para a ferramenta Instill.',
         ],
       },
@@ -440,7 +440,7 @@ export const HELP_PT: HelpSection[] = [
     group: 'tabs',
     icon: 'book',
     title: 'Guias e Builds',
-    intro: 'Na aba Guias você encontra textos curtos para ler dentro do app e, na aba Builds, uma biblioteca de builds de criadores de conteúdo.',
+    intro: 'Na aba Guias você encontra textos curtos para ler dentro do app, na aba Builds, uma biblioteca de builds de criadores de conteúdo, e na aba Minha build, a build que você está seguindo.',
     blocks: [
       { t: 'h', text: 'Guias' },
       {
@@ -452,7 +452,17 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'Escolha a classe, se a build é para começo de liga ou endgame e o idioma do guia. Em **Ver build** você encontra o resumo, o estilo de jogo, a dificuldade e os links do criador, como guia escrito, vídeo e Path of Building.',
       },
+      { t: 'h', text: 'Seguir uma build' },
+      {
+        t: 'p',
+        text: 'Clique em **Seguir** numa build da biblioteca ou cole um código do Path of Building ou um link (pobb.in, poe.ninja, Maxroll, Mobalytics) na aba **Minha build**. O app separa a build nas etapas do criador e mostra as gemas, os itens, a árvore e as notas de cada uma. No jogo, [[hk:followBuild]] mostra a etapa do seu nível.',
+      },
+      {
+        t: 'tip',
+        text: '**Uma build só:** a build que você segue é a mesma do Upgrader, das gemas e da árvore ([[hk:passiveTree]]). Se ela não tiver Path of Building (Maxroll e a maioria do Mobalytics), o Upgrader fica sem build.',
+      },
       { t: 'goto', label: 'Abrir os Guias', route: '/guias' },
+      { t: 'goto', label: 'Abrir Minha build', route: '/minha-build' },
     ],
   },
   {

@@ -1,6 +1,8 @@
 // Access to window.exilado, with a fallback for running in a plain browser. Types: ipc/types.ts.
 import type { ExiladoBridge } from '../../../../ipc/types';
 import type { AppConfig } from './models';
+import type { FollowBuild } from '../../../../ipc/models';
+import { demoFollowBuild } from '../builds/follow/follow-demo';
 
 export type * from '../../../../ipc/types';
 
@@ -191,6 +193,53 @@ function browserFallback(): ExiladoBridge {
       focus: async () => true,
       blur: () => {},
     },
+
+    // --- slot: follow ---
+    // Browser test: #/follow?demo=1 and #/notice?demo=1 use sample data (follow-demo.ts).
+    // Minha build follows the sample build until "Stop following"; any import brings it back, one starting with "error" fails.
+    follow: ((): ExiladoBridge['follow'] => {
+      const OFF = 'gde-follow-demo-off';
+      const en = () => (read<AppConfig>('gde-config')?.ui?.lang ?? navigator.language).startsWith('en');
+      let build: FollowBuild | null = read<boolean>(OFF) ? null : demoFollowBuild(en());
+      const IMPORT_DELAY_MS = 700;
+      return {
+        import: async (input) => {
+          await new Promise((r) => setTimeout(r, IMPORT_DELAY_MS));
+          if (/^erro/i.test(input.trim())) return { ok: false as const, code: 'not-found' as const, error: 'browser' };
+          localStorage.removeItem(OFF);
+          build = demoFollowBuild(en());
+          return { ok: true as const, data: build };
+        },
+        active: async () => ({ ok: true as const, data: build }),
+        setStageLevel: async (stageId, level) => {
+          if (!build) return { ok: false as const, code: 'unsupported' as const, error: 'browser' };
+          build = { ...build, stages: build.stages.map((st) => (st.id === stageId ? { ...st, userLevel: level } : st)) };
+          return { ok: true as const, data: build };
+        },
+        setStageSkip: async (stageId, skipped) => {
+          if (!build) return { ok: false as const, code: 'unsupported' as const, error: 'browser' };
+          build = { ...build, stages: build.stages.map((st) => (st.id === stageId ? { ...st, skipped } : st)) };
+          return { ok: true as const, data: build };
+        },
+        fromProfile: async () => ({ ok: false as const, code: 'unsupported' as const, error: 'browser' }),
+        stop: async () => {
+          build = null;
+          write(OFF, true);
+        },
+        onChanged: () => () => {},
+        publish: () => {},
+        notify: () => {},
+        onState: () => () => {},
+        size: () => {},
+        close: () => {},
+        dragStart: () => {},
+        dragEnd: () => {},
+        pin: () => {},
+        resetPosition: () => {},
+        onNotice: () => () => {},
+        noticeSize: () => {},
+      };
+    })(),
 
     lootfilter: {
       status: async () => ({ error: 'no-game-folder' as const }),

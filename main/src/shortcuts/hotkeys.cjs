@@ -26,6 +26,9 @@ const stashWindow = require('../windowing/stash-window.cjs');
 // --- slot: runes ---
 const runesWindow = require('../windowing/runes-window.cjs');
 
+// --- slot: follow ---
+const followWindow = require('../windowing/follow-window.cjs');
+
 const OPEN_GUIDE_KEY = 'Shift+Space';
 
 // Windows repeats a held hotkey: each one runs once per press (ESC has its own hold logic).
@@ -71,6 +74,9 @@ function registerHotkeys() {
   // Not on every registration: the keys go off while the player types in the panel's search.
   if (shared.config?.runes?.enabled === false) runesWindow.closeRunes();
 
+  // --- slot: follow ---
+  if (!followWindow.isFollowPinned() || shared.config?.follow?.enabled === false) followWindow.closeFollow();
+
   globalShortcut.unregisterAll();
   pressGuard.reset();
   if (!shared.hotkeysActive) return;
@@ -108,6 +114,9 @@ function registerHotkeys() {
 
   // --- slot: runes ---
   if (shared.config?.runes?.enabled !== false) bindFn(hk.runeshape, () => runesWindow.toggleRunes());
+
+  // --- slot: follow ---
+  if (shared.config?.follow?.enabled !== false) bindFn(hk.followBuild ?? 'Alt+B', () => followWindow.toggleFollow());
 
   if (shared.config?.price?.enabled !== false) {
     if (hk.priceLocked && hk.priceLocked === hk.priceCheck) dlog('atalhos de preço iguais: só o primeiro vale', { key: hk.priceLocked });
