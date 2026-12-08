@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, effect, inject, output, signal } from '@angular/core';
-import { tradeSiteUrl } from '../background/trade-site';
+import { tradeSiteUrl, travelSpent } from '../background/trade-site';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -350,6 +350,14 @@ export class PobUpgradeComponent implements OnInit, OnDestroy {
         return;
       }
       this.meta.set(res.data);
+      // Per build, not per item set/tree/loadout: switching those keeps what the player typed.
+      const buildKey = forKey.split('|').slice(0, 2).join('|');
+      if (this.store.maxLevelFor !== buildKey) {
+        this.store.maxLevelFor = buildKey;
+        const lvl = res.data.build_meta?.level;
+        // Without a limit the search brings items the character cannot equip yet.
+        this.maxLevel.set(lvl && lvl > 0 ? lvl : null);
+      }
       const cur = this.activeSlot();
       if (!cur?.supported) {
         const supported = res.data.slots.filter((s) => s.supported);
@@ -610,6 +618,27 @@ export class PobUpgradeComponent implements OnInit, OnDestroy {
   protected openListing(it: PobTraderResultItem): void {
     const url = it.exact_search_url || this.result()?.fullTradeUrl;
     if (url) void bridge.files.openExternal(tradeSiteUrl(url, this.data.namesMode()));
+  }
+
+  protected readonly travelling = signal(false);
+  private readonly usedTravel = signal<ReadonlySet<string>>(new Set());
+
+  protected canTravel(it: PobTraderResultItem): boolean {
+    return !!it.hideout_token && !this.usedTravel().has(it.hideout_token);
+  }
+
+  // Same as the trade site's "Travel to Hideout": one request per click; the token is dropped after it, so a dead one never goes back.
+  protected async travel(it: PobTraderResultItem): Promise<void> {
+    const token = it.hideout_token;
+    if (!token || this.travelling() || this.usedTravel().has(token)) return;
+    this.travelling.set(true);
+    try {
+      const r = await bridge.price.travel(token);
+      if (travelSpent(r)) this.usedTravel.update((s) => new Set([...s, token]));
+      this.flash(r.ok && r.data.success ? this.i18n.t('price.travelOk') : this.i18n.t('price.travelFail', { why: r.ok ? '' : r.error }));
+    } finally {
+      this.travelling.set(false);
+    }
   }
 
   protected copyWhisper(it: PobTraderResultItem): void {

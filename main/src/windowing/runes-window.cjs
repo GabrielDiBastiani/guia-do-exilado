@@ -10,6 +10,7 @@ const { placeOnGame, gameBounds } = require('./game-place.cjs');
 const overlays = require('./overlays.cjs');
 const overlayExclusive = require('./overlay-exclusive.cjs');
 const overlayDrag = require('./overlay-drag.cjs');
+const { dropFocusable } = require('./overlay-show.cjs');
 
 // The game's runeshape window as fractions of the game height (x = h/8, y = 11h/80, width = 17h/45).
 const REGION_RIGHT = 1 / 8 + 17 / 45;
@@ -47,7 +48,7 @@ function createRunesWindow() {
   });
   shared.runesWin.setAlwaysOnTop(true, 'screen-saver');
   shared.runesWin.on('blur', () => {
-    if (shared.runesWin && !shared.runesWin.isDestroyed()) shared.runesWin.setFocusable(false);
+    dropFocusable(shared.runesWin);
   });
   // Own origin: Chromium zoom is per origin.
   shared.runesWin.loadURL(overlays.overlayUrl('runes', 'runes'));
@@ -113,7 +114,7 @@ function giveBackFocus() {
   const ok = had && (back ? restoreForeground(back) : focusGameWindow());
   if (win && !win.isDestroyed()) {
     if (had && !ok) win.blur();
-    win.setFocusable(false);
+    dropFocusable(win);
   }
 }
 
@@ -161,7 +162,7 @@ async function takeFocus() {
   await sleep(FOCUS_CHECKS_MS[FOCUS_CHECKS_MS.length - 1]);
   if (!win.isDestroyed() && runesState.visible && win.isFocused()) return true;
   dlog('runas: busca sem foco', { motivo: 'Windows recusou' });
-  if (!win.isDestroyed()) win.setFocusable(false);
+  dropFocusable(win);
   runesState.prevFg = null;
   runesState.focusMovedAt = Date.now();
   return false;

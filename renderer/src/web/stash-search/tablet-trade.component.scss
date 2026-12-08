@@ -1,0 +1,69 @@
+.t-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: var(--space-lg);
+}
+
+.t-field app-select.wide {
+  margin-top: 6px;
+}
+
+.how {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--fs-sm);
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  .ck {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.ck.avoid {
+  color: var(--danger);
+  text-decoration: line-through;
+}
+
+.ck.avoid .box {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.ck .box .x {
+  font-size: var(--fs-xs);
+  line-height: 1;
+}
+
+.min {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  input {
+    width: 68px;
+    text-align: right;
+  }
+}
+
+.result {
+  margin-top: var(--space-lg);
+}
+
+.result .line .no {
+  margin-right: 10px;
+  color: var(--danger);
+}
+
+.foot .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { tradeSiteUrl } from '../../background/trade-site';
+import { tradeSiteUrl, travelSpent } from '../../background/trade-site';
 import { bridge } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { I18n } from '../../i18n/i18n';
@@ -223,6 +223,26 @@ export class PriceService {
     if (row.whisper) bridge.price.whisper(row.whisper);
   }
 
+  readonly travelMsg = signal<{ ok: boolean; text: string } | null>(null);
+  readonly travelling = signal(false);
+
+  // One request per click, same as the site's "Travel to Hideout"; an expired token asks for a new search.
+  async travel(row: ListingRow): Promise<void> {
+    if (!row.hideoutToken || this.travelling()) return;
+    this.travelling.set(true);
+    const my = this.token;
+    const token = row.hideoutToken;
+    try {
+      const r = await bridge.price.travel(token);
+      if (my !== this.token) return;
+      // A token works once: after the site read it, it never goes back (a wait, login or 429 keeps it).
+      if (travelSpent(r)) this.listings.update((rows) => rows.map((x) => (x.hideoutToken === token ? { ...x, hideoutToken: '' } : x)));
+      this.travelMsg.set(r.ok && r.data.success ? { ok: true, text: this.i18n.t('price.travelOk') } : { ok: false, text: this.i18n.t('price.travelFail', { why: r.ok ? '' : r.error }) });
+    } finally {
+      this.travelling.set(false);
+    }
+  }
+
   tradeUrl(): string {
     const id = this.queryId();
     const url = `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(this.league())}/${id}`;
@@ -232,6 +252,7 @@ export class PriceService {
   async run(plan: PricePlan, listing: Listing): Promise<void> {
     const my = ++this.token;
     this.busy.set(true);
+    this.travelMsg.set(null);
     this.error.set(null);
     this.retry.set(0);
     this.listings.set([]);

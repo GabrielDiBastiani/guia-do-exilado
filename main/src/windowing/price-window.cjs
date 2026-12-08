@@ -1,6 +1,6 @@
 'use strict';
 const { BrowserWindow, screen, ipcMain } = require('electron');
-const { modifiersOf, foregroundInfo, foregroundHandle, copyItemForPrice, copyDeadline, COPY_WAIT_MS, restoreForeground, isKeyDown } = require('../app/win32.cjs');
+const { modifiersOf, foregroundInfo, foregroundHandle, copyItemForPrice, copyItemAfterRelease, cancelCopyAfterRelease, copyDeadline, COPY_WAIT_MS, restoreForeground, isKeyDown } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { DRAG_MS, PRELOAD } = require('../app/constants.cjs');
 const { dlog } = require('../app/debug-log.cjs');
@@ -9,6 +9,7 @@ const clipboardWatch = require('../shortcuts/clipboard-watch.cjs');
 const itemWindow = require('./item-window.cjs');
 const overlays = require('./overlays.cjs');
 const priceTipWindow = require('./price-tip.cjs');
+const { dropFocusable } = require('./overlay-show.cjs');
 
 const priceState = { visible: false, locked: false, engaged: false, holdMods: [], anchor: { x: 0, y: 0 }, shownAt: 0, height: 400, pending: null, lastKey: 0, prevFg: null, gameHwnd: null, guardUntil: 0, pinned: false, moved: null };
 let priceWatch = null;
@@ -32,7 +33,7 @@ function createPriceWindow() {
   });
   shared.priceWin.setAlwaysOnTop(true, 'screen-saver');
   shared.priceWin.on('blur', () => {
-    if (shared.priceWin && !shared.priceWin.isDestroyed()) shared.priceWin.setFocusable(false);
+    dropFocusable(shared.priceWin);
   });
   shared.priceWin.loadURL(overlays.overlayUrl('price', 'price'));
   shared.priceWin.webContents.on('did-finish-load', () => applyZoom(shared.priceWin));
@@ -127,8 +128,9 @@ function hidePrice() {
   const back = priceState.prevFg || priceState.gameHwnd;
   priceState.prevFg = null;
   if (hadFocus && back) restoreForeground(back);
-  shared.priceWin.setFocusable(false);
+  // Hidden first: made unfocusable while visible, the window would hand the foreground to the taskbar.
   shared.priceWin.hide();
+  dropFocusable(shared.priceWin);
 }
 
 // "auto-close" closes when the mouse moves away (holding Ctrl keeps it); "no auto-close" stays until Esc, × or a click outside.
@@ -156,13 +158,26 @@ function startPriceCheck(locked) {
   if (fg.poeFocused) priceState.gameHwnd = foregroundHandle();
   const accel = locked ? shared.config?.hotkeys?.priceLocked : shared.config?.hotkeys?.priceCheck;
   priceState.pending = { locked, since: now, until: now + COPY_WAIT_MS };
-  copyItemForPrice(accel || '');
+  // With Shift in the hotkey the game only copies once the chord is let go (same as compare).
+  if (modifiersOf(accel).includes('shift')) {
+    priceState.copyId = copyItemAfterRelease(
+      accel,
+      () => {
+        if (priceState.pending) priceState.pending = { ...priceState.pending, until: Date.now() + COPY_WAIT_MS };
+      },
+      () => foregroundInfo().poeFocused,
+    );
+  } else {
+    priceState.copyId = -1;
+    copyItemForPrice(accel || '');
+  }
   if (pricePoll) clearInterval(pricePoll);
   pricePoll = setInterval(() => {
     // Keys still held: the game may only copy when they are let go, so the wait goes on.
     if (priceState.pending) priceState.pending = { ...priceState.pending, until: copyDeadline(priceState.pending, accel || '') };
     if (!priceState.pending || Date.now() > priceState.pending.until) {
       if (priceState.pending) dlog('preço: o jogo não copiou o item a tempo', { locked: priceState.pending.locked });
+      cancelCopyAfterRelease(priceState.copyId ?? -1);
       clearInterval(pricePoll);
       pricePoll = null;
       priceState.pending = null;
@@ -275,7 +290,7 @@ function registerPriceIpc() {
     // Otherwise hotkeys only return after a click on the game; blur() would hand focus to whatever window is next.
     const ok = !!back && restoreForeground(back);
     if (had && !ok) shared.priceWin.blur();
-    shared.priceWin.setFocusable(false);
+    dropFocusable(shared.priceWin);
     priceState.guardUntil = Date.now() + 1500;
   });
 }

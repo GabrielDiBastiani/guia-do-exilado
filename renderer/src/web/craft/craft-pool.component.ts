@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { I18n, TPipe } from '../i18n/i18n';
-import { chaosPoolItem, essenceType, genericText, poolGroups, sideOf, tierOf } from './craft-engine';
-import type { CraftMod, Material, Rarity } from './craft-types';
-import { CraftState } from './craft.state';
+import { addManual, chaosPoolItem, essenceType, genericText, modText, poolGroups, sideOf, tierOf } from './craft-engine';
+import type { CraftMod, CraftRow, Material, Rarity } from './craft-types';
+import { CraftState, MAX_HISTORY } from './craft.state';
 
 @Component({
   selector: 'app-craft-pool',
@@ -88,6 +88,20 @@ export class CraftPoolComponent {
       if (!n.delete(key)) n.add(key);
       return n;
     });
+  }
+
+  protected addToItem(row: CraftRow): void {
+    const it = this.state.item();
+    if (!it) return;
+    const res = addManual(it, row);
+    if (!res.ok) {
+      this.state.say(this.i18n.t('craft.blocked', { why: this.i18n.t(res.key, res.params) }), 'err');
+      return;
+    }
+    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), label: 'manual' }]);
+    this.state.item.set(res.item);
+    this.state.flashUids(new Set(res.added.map((m) => m.uid)));
+    this.state.say(this.i18n.t('craft.manualAdded', { mod: modText(res.added[0], this.state.lang()) }), 'ok');
   }
 
   protected groupKey(g: { fam: string; gen: number }): string {

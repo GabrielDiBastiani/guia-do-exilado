@@ -237,6 +237,7 @@ function browserFallback(): ExiladoBridge {
       login: async () => ({ ok: false, error: appOnly() }),
       logout: async () => ({ ok: false, error: appOnly() }),
       whisper: () => {},
+      travel: async () => ({ ok: false, error: appOnly() }),
       logUnmatched: (list) => console.warn('waystone trade: mods sem id no site', list),
     },
     widgets: {

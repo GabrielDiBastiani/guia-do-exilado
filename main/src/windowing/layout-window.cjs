@@ -62,6 +62,8 @@ function currentArea() {
 }
 
 async function openLayouts() {
+  // The HUD button reaches here too, even with the Alt+L key turned off.
+  if (shared.config?.layouts?.enabled === false) return dlog('layouts: não abriu', { motivo: 'desligado' });
   if (layoutState.booting) return dlog('layouts: tecla ignorada', { motivo: 'abrindo' });
   if (!foregroundInfo().poeFocused) return dlog('layouts: tecla ignorada', { motivo: 'jogo sem foco' });
   if (!shared.layoutWin || !shared.layoutWin.__ready) {

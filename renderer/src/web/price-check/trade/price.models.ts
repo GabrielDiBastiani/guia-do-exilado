@@ -24,6 +24,8 @@ export interface ListingRow {
   gone: boolean;
   demand: boolean;
   whisper: string;
+  // Instant buyout listings only; short-lived.
+  hideoutToken: string;
 }
 
 export interface BulkRow {
@@ -56,7 +58,7 @@ export interface NinjaRef {
 export interface FetchedItem {
   id: string;
   gone?: boolean;
-  listing: { whisper?: string; in_demand?: boolean; indexed: string; price?: { amount: number; currency: string }; fee?: number; account: { name: string; lastCharacterName?: string; online?: { status?: string } | null } };
+  listing: { whisper?: string; hideout_token?: string; in_demand?: boolean; indexed: string; price?: { amount: number; currency: string }; fee?: number; account: { name: string; lastCharacterName?: string; online?: { status?: string } | null } };
   item: TradeItem & { properties?: { name: string; values: [string, number][] }[] };
 }
 

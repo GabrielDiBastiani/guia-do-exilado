@@ -15,7 +15,7 @@ export type HelpBlock =
   | { t: 'goto'; label: string; route: string }
   | { t: 'support' };
 
-export type HelpGroup = 'start' | 'tabs' | 'game' | 'more';
+type HelpGroup = 'start' | 'tabs' | 'game' | 'more';
 
 export interface HelpSection {
   id: string;

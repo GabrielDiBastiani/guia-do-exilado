@@ -167,9 +167,10 @@
   line-height: 1;
 }
 
+/* Same cell size as the tier rows, so single currencies match their icons. */
 .mats .grid {
-  grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(auto-fill, 3rem);
+  gap: 8px;
   padding: 0;
   max-height: none;
   overflow: visible;

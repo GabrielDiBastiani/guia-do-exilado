@@ -21,6 +21,12 @@ export const CLASSES = [
   { slug: 'Shields_str', group: 'offhand', kind: 'shield', attr: 'str' },
   { slug: 'Shields_str_dex', group: 'offhand', kind: 'shield', attr: 'str_dex' },
   { slug: 'Shields_str_int', group: 'offhand', kind: 'shield', attr: 'str_int' },
+  { slug: 'Gloves_str', group: 'armour', kind: 'gloves', attr: 'str' },
+  { slug: 'Gloves_dex', group: 'armour', kind: 'gloves', attr: 'dex' },
+  { slug: 'Gloves_int', group: 'armour', kind: 'gloves', attr: 'int' },
+  { slug: 'Gloves_str_dex', group: 'armour', kind: 'gloves', attr: 'str_dex' },
+  { slug: 'Gloves_str_int', group: 'armour', kind: 'gloves', attr: 'str_int' },
+  { slug: 'Gloves_dex_int', group: 'armour', kind: 'gloves', attr: 'dex_int' },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -44,6 +50,16 @@ const text = (html) =>
     .replace(/<[^>]+>/g, '')
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m) => ENT[m])
     .replace(/[ \t]+/g, ' ')
+    .trim();
+
+// PoE2DB leaves internal stat lines and "[Shown|Link]" markup in augment effects.
+const cleanEffect = (t) =>
+  t
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => !/^(local |display )/i.test(l))
+    .join('\n')
+    .replace(/\[([^\]|]+)\|[^\]]+\]/g, '$1')
     .trim();
 
 function modsView(html) {
@@ -143,9 +159,64 @@ function socketRows(en, pt) {
   return en.map((r, i) => ({
     name: { en: linkName(r.Name), pt: pt[i] ? linkName(pt[i].Name) : linkName(r.Name) },
     fam: (r.ModFamilyList ?? [])[0] ?? '',
-    en: text(r.str),
-    pt: pt[i] ? text(pt[i].str) : '',
+    en: cleanEffect(text(r.str)),
+    pt: pt[i] ? cleanEffect(text(pt[i].str)) : '',
   }));
+}
+
+// The class pages leave out augments listed for "Weapon" or "Martial Weapon, Wand or Staff" (Thrud's Might, Jiquani's...): the Augment page fills them in.
+const AUGMENT_SLOTS = {
+  bow: ['Weapon', 'Martial Weapon', 'Bow', 'Bows', 'All Equipment'],
+  body: ['Armour', 'Body Armour', 'Body Armours', 'All Equipment'],
+  shield: ['Armour', 'Shield', 'Shields', 'All Equipment'],
+  gloves: ['Armour', 'Gloves', 'All Equipment'],
+};
+
+function augmentCards(html) {
+  const start = html.search(/id="[A-Za-z]+Item" class="tab-pane/);
+  const end = html.search(/id="[A-Za-z]+Ref"/);
+  if (start < 0) throw new Error('lista de Augment não encontrada');
+  return html
+    .slice(start, end > start ? end : undefined)
+    .split('<div class="col"><div class="d-flex')
+    .slice(1)
+    .map((card) => ({
+      name: text(/class="whiteitem[^"]*"[^>]*>([^<]+)<\/a>/.exec(card)?.[1] ?? ''),
+      imp: [...card.matchAll(/<div class="implicitMod">([\s\S]*?)<\/div>/g)].map((m) => text(m[1]).replace(/\s+/g, ' ')),
+    }));
+}
+
+let augmentList = null;
+async function augments() {
+  augmentList ??= Promise.all([page('us', 'Augment'), page('pt', 'Augment')]).then(([us, pt]) => {
+    const en = augmentCards(us);
+    const br = augmentCards(pt);
+    // Both pages list the same cards in the same order; a mismatch falls back to English.
+    return en.map((a, i) => ({ ...a, pt: br.length === en.length && br[i].imp.length === a.imp.length ? br[i] : a }));
+  });
+  return augmentList;
+}
+
+const slotsOf = (line) => line.slice(0, line.indexOf(':')).split(/, | or | and /).map((s) => s.trim());
+const effectOf = (line) => line.slice(line.indexOf(':') + 1).trim();
+
+async function missingAugments(kind, have) {
+  const slots = AUGMENT_SLOTS[kind];
+  if (!slots) return [];
+  const names = new Set(have.map((s) => s.name.en));
+  const out = [];
+  for (const a of await augments()) {
+    if (!a.name || names.has(a.name) || /^\[DNT/.test(a.name)) continue;
+    const idx = a.imp.map((l, i) => (l.includes(':') && slotsOf(l).some((s) => slots.includes(s)) ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length) continue;
+    out.push({
+      name: { en: a.name, pt: a.pt.name || a.name },
+      fam: a.name.replace(/^(Lesser|Greater|Perfect) /, '').replace(/[^A-Za-z]/g, ''),
+      en: cleanEffect(idx.map((i) => effectOf(a.imp[i])).join(', ')),
+      pt: cleanEffect(idx.map((i) => effectOf(a.pt.imp[i])).join(', ')),
+    });
+  }
+  return out;
 }
 
 const SOURCES = [
@@ -233,10 +304,11 @@ async function build(cls) {
   const ess = zip([...(en.essence ?? []), ...(en.perfect_essence ?? [])], [...(br.essence ?? []), ...(br.perfect_essence ?? [])], 'essence');
   data.essences = ess.filter((r) => !r.alloy);
   data.alloys = ess.filter((r) => r.alloy);
+  data.sockets = [...data.sockets, ...(await missingAugments(cls.kind, data.sockets))];
   for (const b of data.bases) b.img = await localImage(b.img);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, `${cls.slug}.json`), JSON.stringify(data));
-  console.log(`${cls.slug}: ${data.bases.length} bases, ${data.mods.length} tiers, ${data.essences.length} essências, ${data.desecrated.length} profanados`);
+  console.log(`${cls.slug}: ${data.bases.length} bases, ${data.mods.length} tiers, ${data.essences.length} essências, ${data.desecrated.length} profanados, ${data.sockets.length} augments`);
   return { slug: cls.slug, group: cls.group, kind: cls.kind, attr: cls.attr ?? '', title: data.title, bases: data.bases.length };
 }
 

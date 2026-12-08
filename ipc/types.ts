@@ -49,7 +49,8 @@ export interface HudCommand {
 }
 
 // The main process never throws: it returns ok/error.
-export type PriceReply<T> = { ok: true; data: T } | { ok: false; error: string; retry?: number };
+// `status` = HTTP status when the site answered (0 = nothing reached it: login, wait, network).
+export type PriceReply<T> = { ok: true; data: T } | { ok: false; error: string; retry?: number; status?: number };
 
 export interface TradeAuthState {
   loggedIn: boolean;
@@ -435,6 +436,8 @@ export interface PobTraderResultItem {
   price_div: number | null;
   price_type: string;
   whisper: string;
+  // Instant buyout listings only; short-lived, works once.
+  hideout_token?: string;
   trader: string;
   indexed: string;
   trade_weight: number;
@@ -672,6 +675,8 @@ export interface ExiladoPriceApi {
   logout(): Promise<PriceReply<TradeAuthState>>;
   // One message per click.
   whisper(text: string): void;
+  // The site's "Travel to Hideout" for instant buyout listings; needs the trade login.
+  travel(token: string): Promise<PriceReply<{ success: boolean }>>;
   logUnmatched(list: { id: string; text: string }[]): void;
   // Memory only; `force` downloads now; `at` = download time.
   ninja(

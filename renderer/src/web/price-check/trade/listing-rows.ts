@@ -65,6 +65,7 @@ export function toListingRows(items: FetchedItem[], ctx: ListingContext): Listin
       gone: !!r.gone,
       demand: !!r.listing.in_demand,
       whisper: typeof r.listing.whisper === 'string' && r.listing.whisper ? r.listing.whisper : buildWhisper(r, price, cur?.text, ctx.league),
+      hideoutToken: typeof r.listing.hideout_token === 'string' ? r.listing.hideout_token : '',
     };
   });
 }

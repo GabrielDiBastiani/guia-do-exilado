@@ -1,5 +1,5 @@
 <div class="page">
-  <app-page-head [tabs]="tabs" [active]="tab()" (select)="tab.set($any($event))">
+  <app-page-head [tabs]="tabs()" [active]="tab()" (select)="tab.set($any($event))">
     @if (tab() === 'create' && hasSelection()) {
       <button class="link clear-sel" (click)="reset()"><app-icon name="reset" [size]="15" /> {{ 'regex.clearSel' | t }}</button>
     }
@@ -131,6 +131,8 @@
       (copy)="copyNow()"
       (save)="save($event)"
     />
+  } @else if (tab() === 'trade') {
+    <app-tablet-trade />
   } @else {
     <app-mod-regex-saved [kind]="kind()" />
   }

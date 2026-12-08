@@ -141,3 +141,104 @@ console.log('ok (runas presas)');
   assert.ok(E.poolGroups(c, data, { rarity: 'rare' }).totalWeight > 0, 'raro cheio ainda mostra chances no Chaos');
   console.log('ok (chaos)');
 }
+
+{
+  // Base implicits shift the prefix/suffix cap of a rare.
+  const load = (slug) => JSON.parse(fs.readFileSync(path.join(root, `renderer/public/data/craft/${slug}.json`), 'utf8'));
+  const ring = load('Rings');
+  const amu = load('Amulets');
+  const on = (d, name, rarity = 'rare') => ({ slug: d.slug, base: d.bases.find((b) => b.name === name), ilvl: 82, rarity, mods: [], sockets: 0, socketed: [] });
+  const caps = (d, name) => [E.sideMax(on(d, name), 1), E.sideMax(on(d, name), 2)];
+  assert.deepEqual(caps(ring, 'Ruby Ring'), [3, 3]);
+  assert.deepEqual(caps(ring, 'Dusk Ring'), [4, 2]);
+  assert.deepEqual(caps(ring, 'Gloam Ring'), [2, 4]);
+  assert.deepEqual(caps(ring, 'Penumbra Ring'), [5, 1]);
+  assert.deepEqual(caps(ring, 'Tenebrous Ring'), [1, 5]);
+  assert.deepEqual(caps(amu, 'Twisted Amulet'), [2, 3]);
+  assert.deepEqual(caps(amu, 'Distorted Amulet'), [3, 2]);
+  assert.deepEqual(caps(amu, 'Absent Amulet'), [2, 2]);
+  assert.equal(E.totalMax(on(amu, 'Absent Amulet')), 4);
+  assert.equal(E.sideMax(on(ring, 'Tenebrous Ring', 'magic'), 1), 1, 'mágico continua 1+1');
+  const sin = E.OMENS.find((o) => o.id === 'om-sin-exal');
+  const dex = E.OMENS.find((o) => o.id === 'om-dex-exal');
+  const fill = (d, name, omen, n) => {
+    let it = on(d, name);
+    for (let i = 0; i < n; i++) { const x = E.apply(it, d, cur('exalt'), [omen], rnd); assert.ok(x.ok, name + ' exalt ' + i); it = x.item; }
+    return it;
+  };
+  const gloam = fill(ring, 'Gloam Ring', sin, 2);
+  const no3 = E.apply(gloam, ring, cur('exalt'), [sin], rnd);
+  assert.equal(no3.key, 'craft.err.noPrefix', 'Gloam Ring não aceita o 3º prefixo');
+  assert.equal(no3.params.n, 2);
+  let g4 = gloam;
+  for (let i = 0; i < 4; i++) { const x = E.apply(g4, ring, cur('exalt'), [dex], rnd); assert.ok(x.ok, 'Gloam sufixo ' + i); g4 = x.item; }
+  assert.equal(g4.mods.filter((m) => m.row.gen === 2).length, 4, 'Gloam Ring aceita 4 sufixos');
+  assert.equal(E.apply(g4, ring, cur('exalt'), [], rnd).key, 'craft.err.full');
+  let pen = on(ring, 'Penumbra Ring');
+  for (let i = 0; i < 6; i++) { const x = E.apply(pen, ring, cur('exalt'), [], rnd); assert.ok(x.ok, 'Penumbra exalt ' + i); pen = x.item; }
+  assert.deepEqual([1, 2].map((s) => pen.mods.filter((m) => m.row.gen === s).length), [5, 1], 'Penumbra fica 5+1');
+  for (let i = 0; i < 20; i++) { const c = E.apply(pen, ring, cur('chaos'), [], rnd); assert.ok(c.ok && c.item.mods.filter((m) => m.row.gen === 2).length <= 1 && c.item.mods.length === 6, 'Chaos respeita 5+1'); }
+  assert.ok(E.apply(on(ring, 'Tenebrous Ring', 'normal'), ring, cur('transmute'), [], rnd).ok, 'Transmutation no Tenebrous');
+  for (let i = 0; i < 20; i++) { const a = E.apply(on(ring, 'Tenebrous Ring', 'normal'), ring, cur('alchemy'), [], rnd); assert.ok(a.ok && a.item.mods.filter((m) => m.row.gen === 1).length <= 1, 'Alchemy no Tenebrous: no máximo 1 prefixo'); }
+  const put = E.apply(on(ring, 'Penumbra Ring'), ring, E.boneMaterials(ring)[1], [E.OMENS.find((o) => o.id === 'om-putre')], rnd);
+  assert.ok(put.ok && put.item.mods.length === 6 && put.item.mods.filter((m) => m.row.gen === 1).length === 5, 'Putrefaction enche 5+1');
+  const prefEss = E.essenceMaterials(ring).find((m) => (m.tier === 'perfect' || m.tier === 'corrupted') && m.row.gen === 1 && m.row.lvl <= 82 && !gloam.mods.some((x) => x.row.fam === m.row.fam));
+  if (prefEss) {
+    const pe = E.apply(gloam, ring, prefEss, [], rnd);
+    assert.ok(pe.ok && pe.removed[0].row.gen === 1 && pe.item.mods.filter((m) => m.row.gen === 1).length === 2, 'essência Perfect troca um prefixo no Gloam');
+  }
+  console.log('ok (implícitos da base)');
+}
+
+{
+  // Augments: the cap comes from the socketed text, and the Augment page fills the weapon list.
+  const names = new Set(data.sockets.map((s) => s.name.en));
+  for (const n of ["Thrud's Might", "Jiquani's Soul Core of Targeting", 'Passion of Aldur', 'Rune of Vitality']) assert.ok(names.has(n), n + ' no arco');
+  assert.ok(data.sockets.every((s) => s.en && s.pt && s.fam), 'augment com efeito nos dois idiomas');
+  const serle = data.sockets.find((s) => s.fam === E.SERLE_FAM);
+  const it = { ...fresh(), rarity: 'rare', socketed: [serle] };
+  assert.equal(E.sideBonus(it, 2), 1);
+  assert.equal(E.sideBonus(it, 1), 0);
+  const fake = { name: { en: 'x', pt: 'x' }, fam: 'x', en: '-1 Prefix Modifier allowed, +2 Suffix Modifiers allowed', pt: '' };
+  assert.deepEqual([E.sideMax({ ...it, socketed: [fake] }, 1), E.sideMax({ ...it, socketed: [fake] }, 2)], [2, 5], 'efeito lido do texto, sem família fixa');
+  console.log('ok (augments)');
+}
+
+{
+  // Gloves: own class with one socket and the glove-only runes (Kolr's Hunt).
+  const gloves = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft/Gloves_dex.json'), 'utf8'));
+  assert.ok(gloves.bases.length > 10 && gloves.mods.length > 50, 'luvas com bases e modificadores');
+  assert.equal(E.defaultSockets(gloves), 1);
+  const kolr = E.socketMaterials(gloves).find((m) => m.name === "Kolr's Hunt");
+  assert.ok(kolr && kolr.socket.pt, "Kolr's Hunt nas luvas, nos dois idiomas");
+  const item = { ...fresh(), base: gloves.bases[0], sockets: 1, socketed: [] };
+  const r = E.apply(item, gloves, kolr, [], rnd);
+  assert.ok(r.ok && r.item.socketed.length === 1, "encaixa Kolr's Hunt");
+  assert.ok(!E.apply(r.item, gloves, kolr, [], rnd).ok, 'luva cheia recusa a segunda runa');
+  console.log('ok (luvas)');
+}
+
+{
+  // Picking a modifier from the pool: rarity rises only as needed and the caps still hold.
+  const p1 = data.mods.filter((r) => r.gen === 1 && r.w > 0 && r.lvl <= 82);
+  const s1 = data.mods.filter((r) => r.gen === 2 && r.w > 0 && r.lvl <= 82);
+  const distinct = (rows) => rows.filter((r, i) => rows.findIndex((x) => x.fam === r.fam) === i);
+  const [pa, pb, pc, pd] = distinct(p1);
+  let it = fresh();
+  let r = E.addManual(it, pa, rnd);
+  assert.ok(r.ok && r.item.rarity === 'magic' && r.item.mods.length === 1, 'normal + 1 mod = mágico');
+  assert.equal(it.mods.length, 0, 'item original não muda');
+  r = E.addManual(r.item, s1[0], rnd);
+  assert.ok(r.ok && r.item.rarity === 'magic', 'mágico com 1+1 continua mágico');
+  r = E.addManual(r.item, pb, rnd);
+  assert.ok(r.ok && r.item.rarity === 'rare', 'segundo prefixo vira raro');
+  assert.ok(!E.addManual(r.item, pb, rnd).ok, 'mesma família recusada');
+  r = E.addManual(r.item, pc, rnd);
+  assert.ok(r.ok, 'terceiro prefixo');
+  const full = E.addManual(r.item, pd, rnd);
+  assert.ok(!full.ok && full.key === 'craft.err.noPrefix', 'quarto prefixo recusado');
+  const high = data.mods.find((x) => x.lvl > 20 && x.w > 0);
+  assert.ok(!E.addManual({ ...fresh(), ilvl: 10 }, high, rnd).ok, 'nível do item baixo');
+  assert.ok(!E.addManual({ ...fresh(), corrupted: true }, pa, rnd).ok, 'corrompido recusa');
+  console.log('ok (escolher da lista)');
+}

@@ -1,6 +1,6 @@
 'use strict';
 const { BrowserWindow, screen, ipcMain } = require('electron');
-const { foregroundInfo, copyItemForPrice, copyDeadline, COPY_WAIT_MS, isKeyDown } = require('../app/win32.cjs');
+const { foregroundInfo, copyItemAfterRelease, cancelCopyAfterRelease, copyDeadline, COPY_WAIT_MS, isKeyDown } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { DRAG_MS, PRELOAD } = require('../app/constants.cjs');
@@ -279,14 +279,21 @@ function startCompareCheck() {
   }
   const accel = shared.config?.hotkeys?.pobCompare || 'Ctrl+Shift+C';
   compareState.pending = { since: now, until: now + COPY_WAIT_MS };
-  // One key from the player = one Ctrl+Alt+C.
-  copyItemForPrice(accel);
+  // One key from the player = one Ctrl+Alt+C, sent once the letter is let go; the wait counts from then.
+  compareState.copyId = copyItemAfterRelease(
+    accel,
+    () => {
+      if (compareState.pending) compareState.pending = { ...compareState.pending, until: Date.now() + COPY_WAIT_MS };
+    },
+    () => foregroundInfo().poeFocused,
+  );
   if (comparePoll) clearInterval(comparePoll);
   comparePoll = setInterval(() => {
     // Keys still held: the game may only copy when they are let go, so the wait goes on.
     if (compareState.pending) compareState.pending = { ...compareState.pending, until: copyDeadline(compareState.pending, accel) };
     if (!compareState.pending || Date.now() > compareState.pending.until) {
       if (compareState.pending) dlog('comparar: o jogo não copiou o item a tempo');
+      cancelCopyAfterRelease(compareState.copyId ?? -1);
       clearInterval(comparePoll);
       comparePoll = null;
       compareState.pending = null;

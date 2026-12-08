@@ -5,7 +5,7 @@ const shared = require('../app/shared.cjs');
 const { DRAG_MS, PRELOAD } = require('../app/constants.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { hudSize, applyZoom } = require('./zoom.cjs');
-const mainWindow = require('./main-window.cjs');
+const layoutWindow = require('./layout-window.cjs');
 const overlays = require('./overlays.cjs');
 
 function defaultHudPosition() {
@@ -136,7 +136,8 @@ function registerHudIpc() {
   });
   ipcMain.on('hud:command', (_e, cmd) => {
     dlog('hud-clique', { tipo: String(cmd?.type || '') });
-    if (cmd?.type === 'openRoute' && shared.mainWin) mainWindow.showMainOverGame();
+    // "View route" opens the area layouts over the game, same as the Alt+L key.
+    if (cmd?.type === 'openRoute') return layoutWindow.toggleLayouts();
     overlays.send(shared.mainWin, 'hud:command', cmd);
   });
   ipcMain.on('hud:rects', (_e, rects) => {

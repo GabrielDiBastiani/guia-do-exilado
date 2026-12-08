@@ -11,6 +11,7 @@ import { RegexSumBarComponent, SumChip } from './regex-sum-bar.component';
 import { RegexBase, StatLine, buildModSearch, hasMin, modTokens, numberAtLeast, statLines } from './mod-regex';
 import { ModKind, ModRegexStore, emptySelection } from './mod-regex.store';
 import { ModRegexSavedComponent } from './mod-regex-saved.component';
+import { TabletTradeComponent } from './tablet-trade.component';
 import { VENDOR_CLASSES, VENDOR_GROUPS, VendorOption, optPattern } from './vendor-regex';
 
 const ATTRS = ['str', 'dex', 'int', 'str_dex', 'str_int', 'dex_int'];
@@ -27,7 +28,7 @@ const RARITIES: Record<ModKind, string[]> = { tablet: ['rare', 'magic', 'normal'
 // Like the other builders it only copies the search to the clipboard.
 @Component({
   selector: 'app-mod-regex',
-  imports: [TPipe, IconComponent, SelectComponent, ModRegexSavedComponent, PageHeadComponent, RegexSumBarComponent],
+  imports: [TPipe, IconComponent, SelectComponent, ModRegexSavedComponent, PageHeadComponent, RegexSumBarComponent, TabletTradeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mod-regex.component.html',
   styleUrls: ['./regex-common.scss', './mod-regex.component.scss'],
@@ -41,11 +42,13 @@ export class ModRegexComponent implements OnInit {
 
   protected readonly limit = SEARCH_LIMIT;
   protected readonly attrs = ATTRS;
-  protected readonly tab = signal<'create' | 'saved'>('create');
-  protected readonly tabs: readonly PageHeadTab[] = [
+  protected readonly tab = signal<'create' | 'saved' | 'trade'>('create');
+  // Only tablets have a trade search (like waystones in Maps).
+  protected readonly tabs = computed<readonly PageHeadTab[]>(() => [
     { id: 'saved', label: 'regex.tab.mine' },
     { id: 'create', label: 'regex.tab.create' },
-  ];
+    ...(this.kind() === 'tablet' ? [{ id: 'trade', label: 'mp.tab.trade' }] : []),
+  ]);
 
   ngOnInit(): void {
     if (this.state.openCreate() !== this.kind() && this.cfg.config().regex.saved.some((s) => s.kind === this.kind())) this.tab.set('saved');

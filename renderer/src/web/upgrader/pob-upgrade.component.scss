@@ -771,6 +771,13 @@ input[type='url'] {
   font-size: var(--fs-md);
 }
 
+.travel {
+  justify-content: center;
+  gap: 6px;
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+}
+
 .c-head {
   display: flex;
   flex-direction: column;

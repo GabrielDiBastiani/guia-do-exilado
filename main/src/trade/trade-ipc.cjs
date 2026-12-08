@@ -11,7 +11,7 @@ function registerTradeIpc() {
       return { ok: true, data: await fn(...args) };
     } catch (err) {
       dlog('preço: erro', { msg: err.message, status: err.status, network: err.network, detail: err.detail });
-      return { ok: false, error: String(err.message || err), retry: err.retry || 0 };
+      return { ok: false, error: String(err.message || err), retry: err.retry || 0, status: err.status || 0 };
     }
   };
   // One message per player click, only with PoE2 focused; only the '@account ...' text the site provides, never '/' commands.
@@ -32,6 +32,7 @@ function registerTradeIpc() {
   ipcMain.handle('price:stats-pt', priceCall(() => shared.trade.statsPt()));
   ipcMain.handle('price:search', priceCall((league, query) => shared.trade.search(String(league), query)));
   ipcMain.handle('price:fetch', priceCall((ids, queryId) => shared.trade.fetchListings(ids, String(queryId))));
+  ipcMain.handle('price:travel', priceCall((token) => shared.trade.travelToHideout(token)));
   ipcMain.handle('price:exchange', priceCall((league, query) => shared.trade.exchange(String(league), query)));
   ipcMain.handle('trade:auth-status', priceCall((force) => tradeAuth.status(force === true)));
   ipcMain.handle('trade:auth-login', priceCall(() => tradeAuth.login()));

@@ -6,6 +6,7 @@ import type { CraftClassData, CraftIndex, CraftItem, Omen } from './craft-types'
 const CDN = 'https://web.poecdn.com';
 const CACHE_KEY = 'gde.craft.prices.v1';
 const CACHE_MS = 6 * 60 * 60 * 1000;
+const MAX_RETRY_S = 15;
 
 // Kept here to survive tab switches (the component is recreated on each visit).
 export interface CraftSession {
@@ -112,21 +113,33 @@ export class CraftDataService {
       const l = await bridge.price.leagues();
       if (!l.ok) return;
       const out: Record<string, MaterialInfo> = { ...this.info() };
-      await Promise.all(
-        ['Currency', 'Essences', 'Ritual', 'Abyss', 'Expedition', 'Runes', 'SoulCores', 'Idols'].map(async (kind) => {
-          try {
-            const r = await bridge.price.ninja(l.data.suggested, kind);
-            if (!r.ok || !r.data) return;
-            const exRate = r.data.rates['exalted'] ?? 0;
-            if (kind === 'Currency' && exRate) this.exPerDivine.set(exRate);
-            for (const line of Object.values(r.data.lines)) out[line.name.toLowerCase()] = { icon: line.image ? CDN + line.image : '', ex: exRate ? line.value * exRate : null };
-            this.info.set({ ...out });
-          } catch {
-            /* this category stays without icons */
-          }
-        }),
-      );
+      const load = async (kind: string): Promise<number | null> => {
+        try {
+          const r = await bridge.price.ninja(l.data.suggested, kind);
+          if (!r.ok || !r.data) return r.ok ? null : Math.min(MAX_RETRY_S, Math.max(1, r.retry ?? 0));
+          const exRate = r.data.rates['exalted'] ?? 0;
+          if (kind === 'Currency' && exRate) this.exPerDivine.set(exRate);
+          for (const line of Object.values(r.data.lines)) out[line.name.toLowerCase()] = { icon: line.image ? CDN + line.image : '', ex: exRate ? line.value * exRate : null };
+          // Listed with no trades in this league: icon only, no quote.
+          for (const it of Object.values(r.data.unpriced ?? {})) out[it.name.toLowerCase()] ??= { icon: it.image ? CDN + it.image : '', ex: null };
+          this.info.set({ ...out });
+          return null;
+        } catch {
+          return 1;
+        }
+      };
+      const kinds = ['Currency', 'Essences', 'Ritual', 'Abyss', 'Expedition', 'Runes', 'SoulCores', 'Idols'];
+      const waits = await Promise.all(kinds.map(load));
+      // Eight requests at once can hit the site's limit: a failed category used to stay without prices until the next visit.
+      const failed = kinds.filter((_, i) => waits[i] !== null);
+      let missing = false;
+      if (failed.length) {
+        await new Promise((r) => setTimeout(r, Math.max(...waits.filter((w): w is number => w !== null)) * 1000));
+        for (const kind of failed) if ((await load(kind)) !== null) missing = true;
+      }
       this.pricesReady.set(true);
+      // With a category still missing, the cache is not saved: the next visit asks again instead of waiting 6 h.
+      if (missing) return;
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), info: out, ex: this.exPerDivine() }));
       } catch {

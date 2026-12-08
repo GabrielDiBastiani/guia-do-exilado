@@ -23,6 +23,7 @@ interface Tile {
   captionN: string;
   clickable: boolean;
   turn: string;
+  turned: boolean;
   canTurn: boolean;
   labels: LabelView[];
 }
@@ -89,6 +90,7 @@ export class ZoneLayoutsViewComponent {
         captionN: n,
         clickable: !legend && !view.leaf,
         turn: turnCss(turns[`${area} ${id}`]),
+        turned: !!turns[`${area} ${id}`],
         // Drawings with text are not turned (the text would turn too).
         canTurn: labels.length === 0 && !legend,
         labels,
@@ -119,13 +121,13 @@ export class ZoneLayoutsViewComponent {
     this.savePath(this.path().slice(0, -1));
   }
 
-  protected turn(t: Tile, ev: Event, what: 'rotate' | 'flip'): void {
+  protected turn(t: Tile, ev: Event, what: 'rotate' | 'flip' | 'restore'): void {
     ev.stopPropagation();
     // Before the config is read, a save would write the defaults over the player's settings.
     if (!this.cfg.loaded()) return;
     const k = `${this.area()} ${t.id}`;
     const cur = asTurn(this.turns()[k]);
-    const next: Turn = what === 'rotate' ? { r: (cur.r + 1) % 4, f: cur.f } : { r: cur.r, f: !cur.f };
+    const next: Turn = what === 'restore' ? { r: 0, f: false } : what === 'rotate' ? { r: (cur.r + 1) % 4, f: cur.f } : { r: cur.r, f: !cur.f };
     const turns = { ...this.turns() };
     delete turns[k];
     if (next.r || next.f) turns[k] = next;

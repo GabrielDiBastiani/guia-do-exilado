@@ -27,6 +27,8 @@ export const MAX_PAGES = 10;
 export class PobUpgradeStore {
   private readonly cfg = inject(ConfigService);
   lastMetaKey = '';
+  // Build whose level already filled "Max level": a value the player typed for it is kept.
+  maxLevelFor = '';
   lastModsKey = '';
 
   readonly meta = signal<PobTraderMetaData | null>(null);

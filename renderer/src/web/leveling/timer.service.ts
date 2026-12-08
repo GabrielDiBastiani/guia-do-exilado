@@ -5,6 +5,7 @@ import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { PersistedStateService } from './persisted-state.service';
+import { restartDecision, seedSeconds } from './timer-reset';
 import type { TimerRun } from '../background/models';
 
 import { CAMPAIGN_ACTS, ENDGAME_ACT } from './campaign-acts';
@@ -58,6 +59,7 @@ export class TimerService {
   private lastTick = Date.now();
   // So the first minutes of a new character are not lost.
   private firstAreaAt = 0;
+  private lastArea = '';
 
   readonly pauseReason = computed<TimerReason>(() => {
     const t = this.cfg.config().timer;
@@ -150,40 +152,42 @@ export class TimerService {
     this.persist();
   }
 
-  // New character (level ≤ 2, another name): the old run no longer counts; a just-started run only swaps the owner.
+  // New character (level ≤ 2, another name, or the same name made anew): the old run no longer counts; a just-started run only swaps the owner.
   private onLevel(character: string, level: number): void {
     const r = this.run();
     if (!r || r.finished || !character) return;
-    if (r.character === character) {
-      // The run owner levelling up in a later act confirms a jump that onArea does not accept on its own (app closed for a while).
-      const act = this.data.actOf(this.log.areaId()) ?? 0;
-      if (act <= this.lastAct() && act > this.currentAct()) this.enterAct(act);
-      return;
-    }
-    if (!r.character) {
-      if (level > 2) {
-        this.run.set({ ...r, character });
-        this.persist();
-        return;
-      }
-    } else if (level > 2) {
-      return;
-    }
-    // Only at the start of the campaign: a party member at level 2 while you are in another act does not count as a new character.
-    if ((this.data.actOf(this.log.areaId()) ?? 1) > 1) return;
-    const young = Date.now() - new Date(r.startedAt).getTime() < 20 * 60_000 && this.totalSeconds() < 1200;
-    if (young) {
+    const decision = restartDecision({
+      owner: r.character,
+      character,
+      level,
+      // A party member at level 2 while you are in another act does not count as a new character.
+      inFirstAct: (this.data.actOf(this.log.areaId()) ?? 1) <= 1,
+      startedAtMs: new Date(r.startedAt).getTime(),
+      nowMs: Date.now(),
+      totalSeconds: this.totalSeconds(),
+      currentAct: this.currentAct(),
+      firstAreaAt: this.firstAreaAt,
+    });
+    if (decision === 'restart') return this.restartFor(r, character);
+    if (decision === 'adopt') {
       this.run.set({ ...r, character });
-      this.persist(true);
+      // A level-2 owner swap is saved at once, as before; adopting a higher-level owner can wait.
+      this.persist(level <= 2);
       return;
     }
+    if (r.character !== character) return;
+    // The run owner levelling up in a later act confirms a jump that onArea does not accept on its own (app closed for a while).
+    const act = this.data.actOf(this.log.areaId()) ?? 0;
+    if (act <= this.lastAct() && act > this.currentAct()) this.enterAct(act);
+  }
+
+  private restartFor(r: TimerRun, character: string): void {
     if (this.totalSeconds() > 0) {
       this.history.update((h) => [r, ...h.filter((x) => x.id !== r.id)].slice(0, 50));
       this.autoExport();
     }
-    const seed = this.firstAreaAt ? Math.min(600, (Date.now() - this.firstAreaAt) / 1000) : 0;
     const acts: number[] = Array(TIMER_ACTS).fill(0);
-    acts[0] = seed;
+    acts[0] = seedSeconds(this.firstAreaAt, new Date(r.startedAt).getTime(), Date.now());
     this.run.set({ id: crypto.randomUUID(), startedAt: new Date().toISOString(), acts, finished: false, character });
     this.currentAct.set(1);
     this.manualPause.set(false);
@@ -191,7 +195,9 @@ export class TimerService {
   }
 
   private onArea(areaId: string): void {
-    if (areaId === 'g1_1') this.firstAreaAt = Date.now();
+    // Coming back from Act 1 (town, death) is the same character; arriving from elsewhere is a fresh start.
+    if (areaId === 'g1_1' && this.data.actOf(this.lastArea) !== 1 && !/hideout/i.test(this.lastArea)) this.firstAreaAt = Date.now();
+    this.lastArea = areaId;
     const t = this.cfg.config().timer;
     if (t.enabled && t.autoStart && areaId === 'g1_1' && (!this.run() || this.run()!.finished)) {
       this.start();

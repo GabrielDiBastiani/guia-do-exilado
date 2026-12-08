@@ -102,7 +102,7 @@ export function statKey(text: string): string {
 const OPPOSITE: Record<string, string> = { less: 'more', more: 'less', reduced: 'increased', increased: 'reduced' };
 
 // The site keeps some stats in the opposite form, with a negative value.
-function flipWords(key: string): string {
+export function flipWords(key: string): string {
   return key.replace(/\b(less|more|reduced|increased)\b/g, (w) => OPPOSITE[w]);
 }
 

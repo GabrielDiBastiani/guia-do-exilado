@@ -100,6 +100,8 @@ class TradeClient {
       search: new RateGate([{ max: 5, period: 10 }, { max: 15, period: 60 }]),
       fetch: new RateGate([{ max: 12, period: 4 }, { max: 16, period: 12 }]),
       exchange: new RateGate([{ max: 5, period: 15 }, { max: 10, period: 90 }]),
+      // Hideout travel: one per click, never queued (a late token is already dead).
+      travel: new RateGate([{ max: 1, period: 5 }, { max: 6, period: 60 }]),
     };
     this.cache = new Map();
     this.prices = new Map();
@@ -146,7 +148,7 @@ class TradeClient {
     return value;
   }
 
-  async http(url, { method = 'GET', body, gate, fresh, maxWaitMs = MAX_WAIT_MS, forceAnonymous = false } = {}) {
+  async http(url, { method = 'GET', body, gate, fresh, maxWaitMs = MAX_WAIT_MS, forceAnonymous = false, requireLogin = false, headers = {} } = {}) {
     const host = new URL(url).host;
     if (!ALLOWED_HOSTS.has(host)) throw new TradeError(tr('Host não permitido', 'Host not allowed'));
     const hostWait = (this.hostBlockedUntil.get(host) || 0) - Date.now();
@@ -159,7 +161,10 @@ class TradeClient {
       // Asks again after sleeping: another waiting request may have taken the free slot.
       let waited = 0;
       for (let wait = g.waitMs(); wait > 0; wait = g.waitMs()) {
-        if (waited + wait > maxWaitMs) throw new TradeError(tr(`Aguarde ${Math.ceil(wait / 1000)} s para pesquisar de novo.`, `Wait ${Math.ceil(wait / 1000)} s before searching again.`), { retry: Math.ceil(wait / 1000) });
+        if (waited + wait > maxWaitMs) {
+          const s = Math.ceil(wait / 1000);
+          throw new TradeError(gate === 'travel' ? tr(`Aguarde ${s} s e tente de novo.`, `Wait ${s} s and try again.`) : tr(`Aguarde ${s} s para pesquisar de novo.`, `Wait ${s} s before searching again.`), { retry: s });
+        }
         await new Promise((r) => setTimeout(r, wait));
         waited += wait;
       }
@@ -168,13 +173,14 @@ class TradeClient {
     let res;
     const t0 = Date.now();
     const signed = !forceAnonymous && host === 'www.pathofexile.com' && (await this.hasLogin());
+    if (requireLogin && !signed) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { code: 'login' });
     const doFetch = signed ? (u, init) => tradeAuth.authSession().fetch(u, { ...init, credentials: 'include' }) : (u, init) => net.fetch(u, init);
     // Same user agent as the login window (Cloudflare ties its pass to it).
     const userAgent = signed ? tradeAuth.authSession().getUserAgent() : this.userAgent();
     try {
       res = await doFetch(url, {
         method,
-        headers: { Accept: 'application/json', 'User-Agent': userAgent, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        headers: { Accept: 'application/json', 'User-Agent': userAgent, ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
         body: body ? JSON.stringify(body) : undefined,
         ...(fresh ? { cache: 'no-cache' } : {}),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -188,7 +194,7 @@ class TradeClient {
       const retry = Number(res.headers.get('retry-after')) || 10;
       if (g) g.blockedUntil = Math.max(g.blockedUntil, Date.now() + retry * 1000);
       else this.hostBlockedUntil.set(host, Date.now() + retry * 1000);
-      throw new TradeError(tr(`Limite de pesquisas atingido. Aguarde ${retry} s.`, `Search limit reached. Wait ${retry} s.`), { retry });
+      throw new TradeError(gate === 'travel' ? tr(`Aguarde ${retry} s e tente de novo.`, `Wait ${retry} s and try again.`) : tr(`Limite de pesquisas atingido. Aguarde ${retry} s.`, `Search limit reached. Wait ${retry} s.`), { retry, status: 429 });
     }
     let text = '';
     try {
@@ -343,8 +349,26 @@ class TradeClient {
     });
     // Diagnostics (no personal data).
     const rs = (j.result || []).filter(Boolean);
-    this.log('preço: anúncios', { n: rs.length, sussurro: rs.filter((r) => r.listing && r.listing.whisper).length, token: rs.filter((r) => r.listing && r.listing.whisper_token).length, online: rs.filter((r) => r.listing && r.listing.account && r.listing.account.online).length, imediata: rs.filter((r) => r.listing && r.listing.fee != null).length });
+    this.log('preço: anúncios', { n: rs.length, sussurro: rs.filter((r) => r.listing && r.listing.whisper).length, token: rs.filter((r) => r.listing && r.listing.whisper_token).length, esconderijo: rs.filter((r) => r.listing && r.listing.hideout_token).length, online: rs.filter((r) => r.listing && r.listing.account && r.listing.account.online).length, imediata: rs.filter((r) => r.listing && r.listing.fee != null).length });
     return this.remember(key, (j.result || []).filter(Boolean));
+  }
+
+  // Same request as the site's "Travel to Hideout" button: one per player click, signed in only, no retry.
+  async travelToHideout(token) {
+    if (typeof token !== 'string' || !/^[A-Za-z0-9._~+/=-]{16,4096}$/.test(token)) throw new TradeError(tr('Anúncio sem viagem ao esconderijo.', 'This listing has no hideout travel.'));
+    // Checked before the rate gate, so a click while signed out does not use up the next slot.
+    if (!(await this.hasLogin())) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { code: 'login' });
+    const j = await this.http(`${GGG}/api/trade2/whisper`, {
+      method: 'POST',
+      body: { token },
+      gate: 'travel',
+      maxWaitMs: 0,
+      fresh: true,
+      requireLogin: true,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    this.log('esconderijo: viagem pedida', { ok: !!j.success });
+    return { success: !!j.success };
   }
 
   async exchange(league, query) {

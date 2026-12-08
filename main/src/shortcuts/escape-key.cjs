@@ -73,9 +73,13 @@ function onEscHotkey() {
       else if (regexMenu.isRegexOpen()) regexMenu.closeRegexMenu();
       // A pinned overlay ignores the quick Esc.
       else if (closeKeyOverlays()) return;
-      else if (itemWindow.isItemVisible()) itemWindow.hideItem();
-      else if (priceWindow.isPriceVisible()) priceWindow.hidePrice();
-      else passEscToGame();
+      else if (itemWindow.isItemVisible()) {
+        itemWindow.hideItem();
+        dlog('esc: fechou', { janelas: 'item' });
+      } else if (priceWindow.isPriceVisible()) {
+        priceWindow.hidePrice();
+        dlog('esc: fechou', { janelas: 'preço' });
+      } else passEscToGame();
     }
   }, 20);
 }

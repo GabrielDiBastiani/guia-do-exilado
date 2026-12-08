@@ -207,6 +207,7 @@ contextBridge.exposeInMainWorld('exilado', {
     login: () => ipcRenderer.invoke('trade:auth-login'),
     logout: () => ipcRenderer.invoke('trade:auth-logout'),
     whisper: (text) => ipcRenderer.send('price:whisper', text),
+    travel: (token) => ipcRenderer.invoke('price:travel', token),
     logUnmatched: (list) => ipcRenderer.send('price:log-unmatched', list),
   },
   widgets: {

@@ -12,11 +12,23 @@ export const isBound = (s: { fam: string }): boolean => s.fam === SERLE_FAM || s
 
 export const essenceMax = (item: CraftItem): number => 1 + ((item.socketed ?? []).some((s) => s.fam === ASTRID_FAM) ? 1 : 0);
 
-// Serle's Triumph adds +1 suffix (only applied on rare: rarity not confirmed).
-export const sideMax = (item: CraftItem, gen: 1 | 2, rarity: Rarity = item.rarity): number =>
-  MAX_PER_SIDE[rarity] + (rarity === 'rare' && gen === 2 && (item.socketed ?? []).some((s) => s.fam === SERLE_FAM) ? 1 : 0);
+// Base implicits (Dusk Ring, Twisted Amulet...) and augments (Serle's Triumph) read "+1 Prefix Modifier allowed".
+export function sideBonus(item: CraftItem, gen: 1 | 2): number {
+  const lines = [...(item.base?.implicit ?? []), ...(item.socketed ?? []).map((s) => s.en)];
+  let n = 0;
+  for (const line of lines) for (const m of line.matchAll(/([+-]\d+) (Prefix|Suffix) Modifiers? allowed/gi)) if ((m[2].toLowerCase() === 'prefix') === (gen === 1)) n += Number(m[1]);
+  return n;
+}
+
+// The shift applies to the rare cap; a magic item only loses its slot when the rare cap reaches 0 (not confirmed in game).
+export const sideMax = (item: CraftItem, gen: 1 | 2, rarity: Rarity = item.rarity): number => {
+  const rare = Math.max(0, MAX_PER_SIDE.rare + sideBonus(item, gen));
+  return rarity === 'rare' ? rare : Math.min(MAX_PER_SIDE[rarity], rare);
+};
 
 export const totalMax = (item: CraftItem): number => sideMax(item, 1, 'rare') + sideMax(item, 2, 'rare');
+
+const PUTREFACTION_MAX = 6;
 
 const orb = (id: string, action: Action, name: string, g = 0, p = 0): Material[] => {
   const list: Material[] = [{ id, action, name, minLvl: 0, tier: 'normal' }];
@@ -105,9 +117,9 @@ export const FLUXES: Material[] = [
   { id: 'flux:chaos', action: 'flux', name: 'Void Flux', minLvl: 0, tier: 'normal', flux: { from: ['FireResistance', 'ColdResistance', 'LightningResistance'], to: 'ChaosResistance' } },
 ];
 
-export const maxSockets = (data: CraftClassData): number => (data.kind === 'body' || data.kind === 'bow' ? 3 : data.kind === 'shield' ? 2 : /staff|mace|spear|crossbow|sword|axe/.test(data.kind) ? 3 : 0);
+export const maxSockets = (data: CraftClassData): number => (data.kind === 'body' || data.kind === 'bow' ? 3 : data.kind === 'shield' || data.kind === 'gloves' ? 2 : /staff|mace|spear|crossbow|sword|axe/.test(data.kind) ? 3 : 0);
 
-export const defaultSockets = (data: CraftClassData): number => (data.kind === 'body' || data.kind === 'bow' ? 2 : data.kind === 'shield' ? 1 : 0);
+export const defaultSockets = (data: CraftClassData): number => (data.kind === 'body' || data.kind === 'bow' ? 2 : data.kind === 'shield' || data.kind === 'gloves' ? 1 : 0);
 
 export function socketMaterials(data: CraftClassData): Material[] {
   return (data.sockets ?? []).map((s, i) => {
@@ -185,6 +197,7 @@ function pickWeighted<T extends { w: number }>(rows: T[], rnd: () => number): T 
 
 const clone = (item: CraftItem): CraftItem => ({ ...item, mods: item.mods.map((m) => ({ ...m, vals: [...m.vals] })), socketed: [...(item.socketed ?? [])], sockets: item.sockets ?? 0 });
 const fail = (key: string, params?: Record<string, string | number>): ApplyResult => ({ ok: false, key, params });
+const sideFull = (item: CraftItem, gen: 1 | 2): ApplyResult => fail(gen === 1 ? 'craft.err.noPrefix' : 'craft.err.noSuffix', { n: sideMax(item, gen) });
 
 const makeMod = (row: CraftRow, rnd: () => number, src: CraftMod['src'] = 'explicit'): CraftMod => ({ uid: newUid(), row, vals: rollValues(row, rnd), src, fractured: false });
 
@@ -264,7 +277,7 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
     case 'alchemy': {
       if (src.rarity !== 'normal') return fail('craft.err.needNormal');
       item.rarity = 'rare';
-      // With a Sinistral/Dextral omen: 3 modifiers of the chosen side and 1 of the other (a rare accepts at most 3 per side).
+      // With a Sinistral/Dextral omen: 3 modifiers of the chosen side and 1 of the other.
       for (let i = 0; i < 4; i++) {
         const only = side ? (i < 3 ? side : ((side === 1 ? 2 : 1) as 1 | 2)) : undefined;
         const m = addRandom(item, data, rnd, min, only);
@@ -278,7 +291,7 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       const n = has('greater') ? 2 : 1;
       if (item.mods.length + n > totalMax(item)) return fail('craft.err.full');
       for (let i = 0; i < n; i++) {
-        if (side && !slotOpen(item, side)) return fail(side === 1 ? 'craft.err.noPrefix' : 'craft.err.noSuffix');
+        if (side && !slotOpen(item, side)) return sideFull(item, side);
         const m = addRandom(item, data, rnd, min, side, has('homogenising'));
         if (!m) return fail('craft.err.noPool');
         added.push(m);
@@ -327,13 +340,17 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       if (lordOmen && !['weapon', 'jewellery'].includes(data.group)) return fail('craft.err.omenLord');
       if (has('putrefaction')) {
         item.mods = [];
-        for (const gen of [1, 2, 1, 2, 1, 2] as const) if (slotOpen(item, gen)) added.push(unrevealed(item, gen));
+        // Alternates sides so a base with an uneven cap (Penumbra 5+1) still fills every slot.
+        for (let i = 0; i < PUTREFACTION_MAX * 2 && added.length < PUTREFACTION_MAX; i++) {
+          const gen = i % 2 ? 2 : 1;
+          if (slotOpen(item, gen)) added.push(unrevealed(item, gen));
+        }
         item.corrupted = true;
         break;
       }
       if (src.mods.some((m) => m.src === 'desecrated')) return fail('craft.err.hasDesecrated');
       const open = ([1, 2] as const).filter((g) => slotOpen(item, g) && (!side || g === side));
-      if (!open.length) return fail(side ? (side === 1 ? 'craft.err.noPrefix' : 'craft.err.noSuffix') : 'craft.err.full');
+      if (!open.length) return side ? sideFull(item, side) : fail('craft.err.full');
       const gen = open[Math.floor(rnd() * open.length)];
       const u = unrevealed(item, gen);
       if (lordOmen) u.lord = lordOmen.effect;
@@ -387,7 +404,7 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
         if (!out) return fail('craft.err.noRemovable');
         removed.push(out);
       } else item.rarity = 'rare';
-      if (!slotOpen(item, row.gen)) return fail(row.gen === 1 ? 'craft.err.noPrefix' : 'craft.err.noSuffix');
+      if (!slotOpen(item, row.gen)) return sideFull(item, row.gen);
       if (item.mods.filter((m) => m.src === 'essence').length >= essenceMax(item)) return fail(essenceMax(item) > 1 ? 'craft.err.essenceLimitMax' : 'craft.err.essenceLimit');
       const m = makeMod(row, rnd, 'essence');
       item.mods.push(m);
@@ -404,6 +421,22 @@ function unrevealed(item: CraftItem, gen: 1 | 2): CraftMod {
   const m: CraftMod = { uid, row, vals: [], src: 'desecrated', fractured: false, unrevealed: true };
   item.mods.push(m);
   return m;
+}
+
+// Pick a modifier straight from the pool (like Craft of Exile): rarity goes up only as far as the new mod needs.
+export function addManual(src: CraftItem, row: CraftRow, rnd: () => number = Math.random): ApplyResult {
+  if (src.corrupted) return fail('craft.err.corrupted');
+  if (src.mods.some((m) => m.row.fam === row.fam)) return fail('craft.err.sameFamily');
+  if (row.lvl > src.ilvl) return fail('craft.err.ilvlLow', { n: row.lvl });
+  const order: Rarity[] = ['magic', 'rare'];
+  const fits = (r: Rarity): boolean => ([1, 2] as const).every((g) => count(src, g) + (row.gen === g ? 1 : 0) <= sideMax(src, g, r));
+  const rarity = order.slice(src.rarity === 'rare' ? 1 : 0).find(fits);
+  if (!rarity) return sideFull(src, row.gen);
+  const item = clone(src);
+  item.rarity = rarity;
+  const m = makeMod(row, rnd);
+  item.mods.push(m);
+  return { ok: true, item, added: [m], removed: [], rerolled: false };
 }
 
 export const firstUnrevealed = (item: CraftItem): CraftMod | undefined => item.mods.find((m) => m.unrevealed);

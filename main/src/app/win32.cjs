@@ -306,6 +306,7 @@ function sendAdvancedCopy() {
 
 const MOD_VK = { ctrl: 0x11, control: 0x11, alt: 0x12, shift: 0x10 };
 const VK_SHIFT = 0x10;
+const VK_CTRL = 0x11;
 
 function vkOf(token) {
   const t = String(token).trim();
@@ -330,8 +331,12 @@ function modifiersOf(accelerator) {
     .map((x) => (x === 'control' ? 'ctrl' : x));
 }
 
-// Presses only the Ctrl/Alt not already held and releases only those 10 ms later (the game may ignore an instant release).
-// Held Ctrl/Alt are never released (the next press would reach the game as "C"); a held Shift is lifted for the copy only.
+// The game reads Ctrl/Alt when its frame runs, not when C arrives: pressed ones stay down as long as the omnikey's.
+const COPY_MODS_HOLD_MS = 50;
+
+// Presses only the Ctrl/Alt not already held and releases only those. Held Ctrl/Alt are never released (the next press
+// would reach the game as "C"). A held Shift is lifted and never pressed back: it could stay stuck down after the player
+// lets go (hotkeys with Shift use copyItemAfterRelease).
 function copyItemForPrice(accelerator) {
   const a = load();
   if (!a) return false;
@@ -342,17 +347,57 @@ function copyItemForPrice(accelerator) {
     const vk = vkOf(t);
     if (vk) kb(a, vk, KEYUP);
   }
-  const shiftHeld = isKeyDown(VK_SHIFT);
-  if (shiftHeld) kb(a, VK_SHIFT, KEYUP);
-  const need = [0x11, 0x12].filter((vk) => !isKeyDown(vk));
+  if (isKeyDown(VK_SHIFT)) kb(a, VK_SHIFT, KEYUP);
+  const need = [VK_CTRL, 0x12].filter((vk) => !isKeyDown(vk));
   for (const vk of need) kb(a, vk, 0);
   kb(a, 0x43, 0);
   kb(a, 0x43, KEYUP);
-  setTimeout(() => {
+  if (need.length) setTimeout(() => {
     for (const vk of [...need].reverse()) kb(a, vk, KEYUP);
-    if (shiftHeld) kb(a, VK_SHIFT, 0);
-  }, 10);
+  }, COPY_MODS_HOLD_MS);
   return true;
+}
+
+// Hotkeys with Shift (Ctrl+Shift+C): while the chord is held the game did not copy. The copy waits until the player lets go
+// of the letter, then, like Exiled Exchange 2, lifts the hotkey's remaining keys and sends one clean Ctrl+Alt+C.
+const RELEASE_POLL_MS = 10;
+// A copy still finishing (sendAdvancedCopy busy for 260 ms) is waited for, not dropped.
+const BUSY_RETRY_MS = 400;
+let releaseWait = null;
+let releaseId = 0;
+
+// With an id, only that wait is cancelled (price and compare share the waiter).
+function cancelCopyAfterRelease(id) {
+  if (id !== undefined && id !== releaseId) return;
+  if (releaseWait) clearInterval(releaseWait);
+  releaseWait = null;
+}
+
+// canSend is asked at release time: the game may have lost focus meanwhile.
+function copyItemAfterRelease(accelerator, onSent, canSend = () => true) {
+  if (!load()) return 0;
+  const tokens = String(accelerator || '').split('+').map((x) => x.trim()).filter(Boolean);
+  const letter = vkOf(tokens.filter((t) => !MOD_VK[t.toLowerCase()]).pop() || '');
+  const mods = modifiersOf(accelerator).map((m) => MOD_VK[m]);
+  cancelCopyAfterRelease();
+  const id = ++releaseId;
+  const started = Date.now();
+  let releasedAt = 0;
+  releaseWait = setInterval(() => {
+    const now = Date.now();
+    if (!releasedAt) {
+      if (letter && isKeyDown(letter) && now - started < COPY_HOLD_MAX_MS) return;
+      releasedAt = now;
+    }
+    if (!canSend()) return cancelCopyAfterRelease();
+    const a = load();
+    for (const vk of [...mods].reverse()) if (isKeyDown(vk)) kb(a, vk, 0x0002);
+    if (sendAdvancedCopy()) {
+      cancelCopyAfterRelease();
+      if (onSent) onSent();
+    } else if (now - releasedAt > BUSY_RETRY_MS) cancelCopyAfterRelease();
+  }, RELEASE_POLL_MS);
+  return id;
 }
 
 function foregroundHandle() {
@@ -362,6 +407,17 @@ function foregroundHandle() {
     return a.GetForegroundWindow() || null;
   } catch {
     return null;
+  }
+}
+
+// Handles come back as pointer objects: compared by address.
+function sameWindow(h1, h2) {
+  const a = load();
+  if (!a || !h1 || !h2) return false;
+  try {
+    return BigInt(a.koffi.address(h1)) === BigInt(a.koffi.address(h2));
+  } catch {
+    return false;
   }
 }
 
@@ -413,7 +469,8 @@ const COPY_HOLD_MAX_MS = 10000;
 
 // The game may only copy once held modifiers are let go, so the wait starts after the release.
 function copyDeadline(pending, accelerator, now = Date.now()) {
-  const held = modifiersOf(accelerator).some((m) => isKeyDown(MOD_VK[m]));
+  const keys = String(accelerator || '').split('+').map((t) => vkOf(t)).filter(Boolean);
+  const held = keys.some((vk) => isKeyDown(vk));
   if (held && now - pending.since < COPY_HOLD_MAX_MS) return Math.max(pending.until, now + COPY_WAIT_MS);
   return pending.until;
 }
@@ -556,4 +613,4 @@ function gameWindowBelow(handle) {
   return null;
 }
 
-module.exports = { gameWindowBelow, gameClientRect, windowZOrder, watchForeground, setExtraTitle, foregroundHandle, restoreForeground, focusGameWindow, copyItemForPrice, copyDeadline, COPY_WAIT_MS, modifiersOf, foregroundInfo, foregroundGameElevated, gameWindowExists, sendAdvancedCopy, clipboardSequence, sendChatPaste, isKeyDown, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap };
+module.exports = { copyItemAfterRelease, cancelCopyAfterRelease, sameWindow, gameWindowBelow, gameClientRect, windowZOrder, watchForeground, setExtraTitle, foregroundHandle, restoreForeground, focusGameWindow, copyItemForPrice, copyDeadline, COPY_WAIT_MS, modifiersOf, foregroundInfo, foregroundGameElevated, gameWindowExists, sendAdvancedCopy, clipboardSequence, sendChatPaste, isKeyDown, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap };

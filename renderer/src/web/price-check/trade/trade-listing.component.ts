@@ -16,14 +16,16 @@ import { PriceService, type ListingRow } from './price.service';
 
 const COLUMN = {
   preview: '22px',
-  price: 'minmax(0,1fr)',
+  // The price keeps room for amount and icon; seller and listed shrink first.
+  price: 'minmax(6rem,1fr)',
   gemLevel: '34px',
   quality: '34px',
   dps: '46px',
   itemLevel: '36px',
-  seller: '88px',
-  listed: '74px',
+  seller: 'minmax(0,88px)',
+  listed: 'minmax(0,74px)',
   action: '22px',
+  actions: '50px',
 };
 
 const MAX_ROWS = 10;
@@ -75,7 +77,7 @@ export class TradeListingComponent {
       ...(this.hasItemLevel() ? [COLUMN.itemLevel] : []),
       ...(this.showSeller() ? [COLUMN.seller] : []),
       COLUMN.listed,
-      COLUMN.action,
+      this.rows().some((r) => r.hideoutToken) ? COLUMN.actions : COLUMN.action,
     ].join(' '),
   );
 
