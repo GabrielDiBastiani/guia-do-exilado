@@ -14,6 +14,7 @@
 - **Campanha:** passo a passo dos atos que avança sozinho, com cronômetro, tempos por ato e bônus permanentes de cada área.
 - **HUD:** o passo atual por cima do jogo, com dicas do vendedor e recompensas de chefes.
 - **Layouts das áreas (Alt+L):** o mapa da área atual por cima do jogo.
+- **Minha build (Alt+B):** escolha uma build (Path of Building, poe.ninja, Maxroll, Mobalytics...) e veja no jogo o que usar em cada fase, com aviso quando chegar numa fase nova.
 - **Price check (Ctrl+D):** anúncios do trade com os filtros já montados.
 - **Comparar item (Ctrl+Shift+C):** diz se o item melhora a sua build do Path of Building 2.
 - **Upgrader:** procura no trade itens que melhoram a sua build.
@@ -80,6 +81,7 @@ Free companion app for **Path of Exile 2**, in English and Portuguese.
 - **Campaign:** step-by-step acts that advance as you play, with timer, per-act times and each area's permanent bonuses.
 - **HUD:** the current step over the game, with vendor tips and boss rewards.
 - **Area layouts (Alt+L):** the current area's map over the game.
+- **My build (Alt+B):** pick a build (Path of Building, poe.ninja, Maxroll, Mobalytics...) and see in game what to use at each stage, with a heads-up when you reach a new one.
 - **Price check (Ctrl+D):** trade listings with the filters already set.
 - **Compare item (Ctrl+Shift+C):** tells whether an item upgrades your Path of Building 2 build.
 - **Upgrader:** searches the trade for items that upgrade your build.
