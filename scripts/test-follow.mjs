@@ -200,6 +200,11 @@ same(stage.noticeGroups(before, after), [
 ], 'aviso: skills novas primeiro, suportes novos de cada skill, skill sem mudança fica fora');
 same(stage.noticeGroups(null, after), [], 'aviso: primeira etapa não tem grupos');
 const twoLinks = ns([[ng('Explosive Grenade'), ng('Multishot I', true)], [ng('Explosive Grenade'), ng('Short Fuse I', true)], [ng('Herald of Ash')]]);
+const offGroup = { groups: [...twoLinks.groups, { label: 'Swap', enabled: false, gems: [ng('Flame Blast'), ng('Brutality I', true)] }] };
+same(stage.noticeGroups(twoLinks, offGroup), [], 'aviso: grupo desligado no PoB não conta como novo');
+same([stage.diffStages(twoLinks, offGroup).addedGems, stage.diffStages(offGroup, twoLinks).removedGems], [[], []], 'grupo desligado não entra nem sai');
+const turnedOff = { groups: twoLinks.groups.map((g, i) => (i === 2 ? { ...g, enabled: false } : g)) };
+same(stage.diffStages(twoLinks, turnedOff).removedGems, ['Herald of Ash'], 'grupo que foi desligado conta como saída');
 same(stage.noticeGroups(before, twoLinks), [{ skill: 'Explosive Grenade', isNew: false, supports: ['Short Fuse I'] }], 'aviso: mesma skill em dois grupos junta os suportes');
 
 // --- Alt+B card: the same stage as the main window ---

@@ -79,10 +79,13 @@ export interface NoticeGroup {
 }
 
 // Per skill: new skills, and supports that were not linked to that skill before. New skills first, then the ones gaining more.
+// Groups turned off in PoB are alternatives: they never count as gems that come in or leave.
+const usedGroups = (stage: FollowStage | null) => (stage?.groups ?? []).filter((g) => g.enabled !== false);
+
 // Supports of each skill across all its groups (the same skill may sit in two groups).
 function supportsBySkill(stage: FollowStage): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
-  for (const g of stage.groups) {
+  for (const g of usedGroups(stage)) {
     const sups = g.gems.filter((x) => x.support).map((x) => x.name);
     for (const s of g.gems.filter((x) => !x.support)) out.set(s.name, new Set([...(out.get(s.name) ?? []), ...sups]));
   }
@@ -109,7 +112,7 @@ export interface StageDiff {
 
 // What changed from the previous stage: gems that appear or leave, and passive points added.
 export function diffStages(prev: FollowStage | null, cur: FollowStage): StageDiff {
-  const names = (s: FollowStage | null) => new Set((s?.groups ?? []).flatMap((g) => g.gems.map((x) => x.name)));
+  const names = (s: FollowStage | null) => new Set(usedGroups(s).flatMap((g) => g.gems.map((x) => x.name)));
   const a = names(prev);
   const b = names(cur);
   const prevNodes = new Set(prev?.tree?.nodes ?? []);
