@@ -22,6 +22,7 @@ import {
   matchRank,
   reverseNames,
   stepSet,
+  stripTier,
   type GemType,
   type GroupLike,
 } from './gem-logic';
@@ -35,6 +36,7 @@ interface GemRow {
   level: number | null;
   hit: boolean;
   search: string;
+  icon: string;
 }
 
 interface GroupView {
@@ -42,6 +44,9 @@ interface GroupView {
   title: string;
   hit: boolean;
   gems: GemRow[];
+  // First skill of the group leads it; the rest are listed under it.
+  head: GemRow | null;
+  rest: GemRow[];
   searches: string[];
   split: boolean;
   tooLong: boolean;
@@ -49,6 +54,12 @@ interface GroupView {
 
 const PASTED_MS = 1600;
 const UNCUT_NAMES: Record<GemType, string> = { skill: 'Uncut Skill Gem', support: 'Uncut Support Gem', spirit: 'Uncut Spirit Gem' };
+
+function withHead(view: GroupView): GroupView {
+  const at = view.gems.findIndex((r) => !r.support);
+  if (at < 0) return { ...view, head: null, rest: view.gems };
+  return { ...view, head: view.gems[at], rest: view.gems.filter((_, i) => i !== at) };
+}
 
 @Component({
   selector: 'app-gems-overlay',
@@ -78,6 +89,7 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
   private readonly build = signal<PobBuildData | null>(null);
   private readonly info = signal<Record<string, Pob2GemInfo> | null>(null);
   private readonly ptByEn = signal<Record<string, string>>({});
+  private readonly icons = signal<Record<string, string>>({});
   protected readonly setIndex = signal(0);
   protected readonly showAll = signal(false);
   protected readonly pasted = signal(false);
@@ -131,7 +143,7 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
     const isType = (name: string, support: boolean) => gemTypeOf({ name, support }, this.infoOf(name)) === type;
     return cutGroups(set, type, this.infoOf).map(({ index, group }) => {
       const view = this.groupView(group, index, () => false, gemsOfType([group], type, this.infoOf));
-      return { ...view, gems: view.gems.map((r, i) => ({ ...r, hit: isType(group.gems[i].name, group.gems[i].support) })) };
+      return withHead({ ...view, gems: view.gems.map((r, i) => ({ ...r, hit: isType(group.gems[i].name, group.gems[i].support) })) });
     });
   });
 
@@ -152,6 +164,10 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
     fetch('data/gem-names-pt.json')
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { gems?: Record<string, string> } | null) => this.ptByEn.set(j?.gems ?? {}))
+      .catch(() => undefined);
+    fetch('data/gem-icons.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { names?: Record<string, string> } | null) => this.icons.set(j?.names ?? {}))
       .catch(() => undefined);
     this.subs.push(
       bridge.gems.onShow((p) => void this.show(p)),
@@ -176,7 +192,9 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
     const p = this.payload();
     if (!card || !p || this.state() === 'loading') return;
     const r = card.getBoundingClientRect();
-    bridge.gems.size(Math.ceil(r.width) + 8, Math.ceil(r.height) + 8, p.token);
+    const list = card.querySelector('.groups') as HTMLElement | null;
+    const hidden = list ? list.scrollHeight - list.clientHeight : 0;
+    bridge.gems.size(Math.ceil(r.width) + 8, Math.ceil(r.height + hidden) + 8, p.token);
   }
 
   // Reads the active build again: the player may have changed it.
@@ -236,6 +254,11 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
     return gameGemName(en, this.nameMode(), this.ptByEn());
   }
 
+  private iconOf(en: string): string {
+    const icons = this.icons();
+    return icons[en.toLowerCase()] ?? icons[stripTier(en).toLowerCase()] ?? '';
+  }
+
   private groupView(g: GroupLike, index: number, isHit: (name: string) => boolean, searchNames: string[]): GroupView {
     const gems: GemRow[] = g.gems.map((gem, i) => {
       const name = this.gameName(gem.name);
@@ -248,10 +271,11 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
         level: gem.level,
         hit: isHit(gem.name),
         search: buildSearches([name]).searches[0] ?? '',
+        icon: this.iconOf(gem.name),
       };
     });
     const { searches, split, tooLong } = buildSearches(searchNames.map((n) => this.gameName(n)));
-    return {
+    return withHead({
       key: `${this.setIndex()}:${index}`,
       title: g.label || g.slot || '',
       hit: gems.some((r) => r.hit),
@@ -259,7 +283,9 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
       searches,
       split,
       tooLong: tooLong || gems.some((r) => !r.search),
-    };
+      head: null,
+      rest: gems,
+    });
   }
 
   // Read by the main process only while the overlay is open; the game still gets them.
@@ -272,6 +298,13 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
   protected stepSet(step: number): void {
     this.setIndex.set(stepSet(this.sets().length, this.setIndex(), step));
     this.showAll.set(false);
+    this.afterRender();
+  }
+
+  // A card already at screen height does not resize, so the observer would miss it.
+  protected toggleAll(): void {
+    this.showAll.update((v) => !v);
+    this.afterRender();
   }
 
   protected pick(search: string, ev?: Event): void {

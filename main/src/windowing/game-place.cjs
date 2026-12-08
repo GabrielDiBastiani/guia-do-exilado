@@ -21,7 +21,8 @@ function placementRect(game, size, opts, area) {
   const fx = Number.isFinite(opts.fx) ? opts.fx : 0;
   const fy = Number.isFinite(opts.fy) ? opts.fy : 0;
   const width = Math.round(size.width);
-  const height = Math.round(size.height);
+  // Taller than the screen: the overlay scrolls inside instead of running off the bottom.
+  const height = Math.min(Math.round(size.height), area.height);
   const x0 = game.x + game.width * fx - width * ax;
   const y0 = game.y + game.height * fy - height * ay;
   const x = Math.round(Math.max(area.x, Math.min(x0, area.x + area.width - width)));

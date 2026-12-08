@@ -5,7 +5,7 @@ export type HotkeyState = 'on' | 'off' | 'unset';
 
 const prettyKey = (k: string): string => (k.toLowerCase() === 'capslock' ? 'Caps Lock' : k);
 
-// A key only works while its feature is on; shared by the help dialog and the Help tab.
+// A key only works while its feature is on (Help page).
 function hotkeyEnabled(c: AppConfig, id: HotkeyId): boolean {
   switch (id) {
     case 'zoneLayouts':

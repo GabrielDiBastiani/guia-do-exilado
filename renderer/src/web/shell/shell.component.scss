@@ -197,6 +197,11 @@
   background: rgba(10, 9, 8, 0.6);
 }
 
+// The partner card takes the free space; the channel links sit right after it.
+.statusbar app-channel-badge {
+  margin-left: 0;
+}
+
 .st-item {
   display: inline-flex;
   align-items: center;

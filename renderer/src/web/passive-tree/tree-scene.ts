@@ -1,5 +1,5 @@
 // Only the nodes taken now or before are drawn; the game shows the rest under the overlay. Pure (scripts/test-tree-geometry.mjs).
-import { connector, nodeKind, nodePosition, visibleIn, type GeoTree, type NodeKind, type Point, type Segment } from './tree-geometry';
+import { connector, nodeKind, nodePosition, visibleIn, type GeoNode, type GeoTree, type NodeKind, type Point, type Segment } from './tree-geometry';
 import { edgeState, stateMap, type NodeState, type TreeDiff } from './tree-diff';
 
 interface SceneNode {
@@ -41,13 +41,14 @@ export function buildScene(tree: GeoTree, diff: TreeDiff, ascendancy: string | n
     states.set(startNode.id, 'kept');
   }
   const drawn = new Set(nodes.map((n) => n.id));
+  // Only the drawn start keeps its lines: without them it floats apart from the first point of the build.
+  const otherStart = (n: GeoNode) => !!n.classesStart?.length && n.id !== startNode?.id;
   const edges: SceneEdge[] = [];
   for (const id of drawn) {
     const from = tree.nodes[String(id)];
     for (const c of from.connections) {
       const to = tree.nodes[String(c.id)];
-      // Lines from the class start are left out (the start is a big circle in the game).
-      if (!to || !drawn.has(c.id) || from.classesStart?.length || to.classesStart?.length) continue;
+      if (!to || !drawn.has(c.id) || otherStart(from) || otherStart(to)) continue;
       const seg = connector(tree, from, to, c.orbit);
       if (seg) edges.push({ seg, state: edgeState(states.get(id)!, states.get(c.id)!) });
     }

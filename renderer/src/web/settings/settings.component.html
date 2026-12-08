@@ -23,6 +23,10 @@
       <app-icon [name]="support.icon" [size]="18" />
       <span>{{ 'set.nav.support' | t }}</span>
     </button>
+    <button class="side-item" [class.on]="state.section() === community.id" (click)="state.go(community.id)">
+      <app-icon [name]="community.icon" [size]="18" />
+      <span>{{ 'set.nav.community' | t }}</span>
+    </button>
   </nav>
 
   <div class="body" #body>
@@ -73,5 +77,6 @@
     @case ('version') { <app-settings-version /> }
     @case ('about') { <app-settings-about /> }
     @case ('support') { <app-settings-support /> }
+    @case ('community') { <app-settings-community /> }
   }
 </ng-template>

@@ -167,7 +167,8 @@ kbd {
 
 .krow {
   display: grid;
-  grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr);
+  // Same key column in every row and block, so the descriptions line up.
+  grid-template-columns: 14rem minmax(0, 1fr);
   gap: var(--space-lg);
   align-items: center;
   padding: var(--space-sm) var(--space-lg);

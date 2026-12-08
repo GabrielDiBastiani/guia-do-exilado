@@ -37,6 +37,7 @@
     "craft:data": "node dataParser/import-poe2db-craft.mjs",
     "icons": "node dataParser/import-icons.mjs",
     "icons:extra": "node dataParser/import-poe2db-icons.mjs",
+    "icons:gems": "node dataParser/import-gem-icons.mjs",
     "icons:bases": "node dataParser/build-base-icons.mjs",
     "icons:quest": "node dataParser/import-quest-icons.mjs",
     "electron": "electron .",

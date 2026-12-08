@@ -104,7 +104,9 @@ ok(Math.abs(oc.end - oc.start) <= Math.PI + 1e-9, 'arco da ligação pelo lado c
 
 const sc = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, 1);
 same(sc.nodes.map((n) => `${n.id}:${n.state}:${n.kind}`).sort(), ['1:kept:start', '2:kept:normal', '3:added:notable', '4:added:normal', '5:removed:normal'], 'nós da cena');
-same(sc.edges.map((e) => e.state), ['removed', 'added', 'added'], 'linhas da cena (removidas primeiro)');
+same(sc.edges.map((e) => e.state), ['removed', 'kept', 'added', 'added'], 'linhas da cena (removidas primeiro, com a saída do início)');
+const noStart = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, null);
+same(noStart.edges.length, 3, 'sem início desenhado, nenhuma linha sai dele');
 same(sc.origin, { x: 1000, y: 2000 }, 'origem no início da classe');
 const asc = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 6], [2]), 'Pathfinder', sceneMod.ascendancyStartOf(toy, 'Pathfinder'));
 same(asc.nodes.map((n) => `${n.id}:${n.state}`), ['6:added'], 'vista da ascensão só com a ascensão');

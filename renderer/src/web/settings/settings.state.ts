@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
 
-export type Section = 'interface' | 'game' | 'hotkeys' | 'campaign' | 'regex' | 'price' | 'obs' | 'version' | 'about' | 'support';
+export type Section = 'interface' | 'game' | 'hotkeys' | 'campaign' | 'regex' | 'price' | 'obs' | 'version' | 'about' | 'support' | 'community';
 const SECTION_KEY = 'gde.settings.section';
 
 export const SECTIONS: { id: Section; icon: string }[] = [
@@ -26,6 +26,7 @@ export function sectionAlias(id: string | null | undefined): Section | null {
 }
 
 export const SUPPORT_SECTION: { id: Section; icon: string } = { id: 'support', icon: 'coffee' };
+export const COMMUNITY_SECTION: { id: Section; icon: string } = { id: 'community', icon: 'users' };
 
 @Injectable()
 export class SettingsState {
@@ -60,7 +61,7 @@ export class SettingsState {
   private savedSection(): Section {
     try {
       const v = sectionAlias(/[?&]s=([a-z]+)/.exec(location.hash)?.[1] ?? localStorage.getItem(SECTION_KEY));
-      if (v && (v === SUPPORT_SECTION.id || SECTIONS.some((s) => s.id === v))) return v;
+      if (v && (v === SUPPORT_SECTION.id || v === COMMUNITY_SECTION.id || SECTIONS.some((s) => s.id === v))) return v;
     } catch {
       /* ignore */
     }
