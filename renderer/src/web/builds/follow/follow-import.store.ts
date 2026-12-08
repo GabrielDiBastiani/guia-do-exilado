@@ -39,18 +39,24 @@ export class FollowImportStore {
     this.refreshing.set(true);
     this.error.set(null);
     this.refreshed.set(null);
-    this.cooling.set(true);
-    setTimeout(() => this.cooling.set(false), REFRESH_GAP_MS);
     try {
       const r = await this.follow.refresh();
+      // A click refused because another import was running did not reach the site: no wait for it.
+      if (r.ok || r.code !== 'cancelled') this.coolDown();
       if (r.ok) this.refreshed.set(r.data.changed ? 'done' : 'same');
       else if (r.code !== 'cancelled') this.error.set(r.code);
     } catch {
+      this.coolDown();
       this.error.set('network');
     } finally {
       this.busy.set(false);
       this.refreshing.set(false);
     }
+  }
+
+  private coolDown(): void {
+    this.cooling.set(true);
+    setTimeout(() => this.cooling.set(false), REFRESH_GAP_MS);
   }
 
   clearError(): void {

@@ -68,7 +68,7 @@ function routeEnabled() {
 }
 
 function buildHasGroups() {
-  const ok = Boolean(followedBuild()?.stages.some((s) => s.groups.length > 0));
+  const ok = Boolean(followedBuild()?.stages.some((s) => !s.skipped && s.groups.length > 0));
   if (!ok) dlog('gemas: build seguida sem grupos de gemas', {});
   return ok;
 }
