@@ -5,24 +5,20 @@ import { ConfigService } from '../background/config.service';
 import { DISCORD_URL, DOCS_URL, GITHUB_URL } from '../background/channel.service';
 import { HelpService } from '../background/help.service';
 import { I18n, TPipe } from '../i18n/i18n';
-import type { AppConfig } from '../background/models';
 import { UpdateService } from '../background/update.service';
 import { IconComponent } from './icon.component';
-
-type Hk = keyof AppConfig['hotkeys'];
+import { hotkeyState, type HotkeyId, type HotkeyState } from './hotkey-state';
 
 interface Row {
   label: string;
   keys: string;
-  state: 'on' | 'off' | 'unset';
+  state: HotkeyState;
 }
 
 interface Group {
   title: string;
   rows: Row[];
 }
-
-const pretty = (k: string): string => (k.toLowerCase() === 'capslock' ? 'Caps Lock' : k);
 
 // Shows the hotkeys the player actually configured, never fixed keys in code.
 @Component({
@@ -62,6 +58,7 @@ const pretty = (k: string): string => (k.toLowerCase() === 'capslock' ? 'Caps Lo
               <button class="link" type="button" (click)="url(discord)"><app-icon name="chat" [size]="18" /><span><b>{{ 'help.discord' | t }}</b><small>{{ 'help.discord.d' | t }}</small></span><i>↗</i></button>
               <button class="link" type="button" (click)="url(discord)"><app-icon name="bell" [size]="18" /><span><b>{{ 'help.bug' | t }}</b><small>{{ 'help.bug.d' | t }}</small></span><i>↗</i></button>
               <button class="link" type="button" (click)="url(discord)"><app-icon name="spark" [size]="18" /><span><b>{{ 'help.idea' | t }}</b><small>{{ 'help.idea.d' | t }}</small></span><i>↗</i></button>
+              <button class="link" type="button" (click)="openHelpTab()"><app-icon name="help" [size]="18" /><span><b>{{ 'help.page.full' | t }}</b></span><i>→</i></button>
               <button class="link" type="button" (click)="url(docs)"><app-icon name="book" [size]="18" /><span><b>{{ 'help.docs' | t }}</b></span><i>↗</i></button>
               <button class="link" type="button" (click)="url(github)"><app-icon name="branch" [size]="18" /><span><b>{{ 'help.github' | t }}</b></span><i>↗</i></button>
               <p class="note"><app-icon name="info" [size]="16" /> {{ 'help.supportNote' | t }}</p>
@@ -269,28 +266,25 @@ export class HelpDialogComponent {
   protected readonly groups = computed<Group[]>(() => {
     const c = this.cfg.config();
     const t = (k: string): string => this.i18n.t(k);
-    const hk = (key: Hk, label: string, enabled = true): Row => {
-      const keys = pretty(c.hotkeys[key] ?? '');
-      return { label: t(label), keys, state: !enabled ? 'off' : keys ? 'on' : 'unset' };
-    };
+    const hk = (key: HotkeyId, label: string): Row => ({ label: t(label), ...hotkeyState(c, key) });
     return [
       { title: t('help.g.general'), rows: [{ label: t('help.k.openGuide'), keys: t('help.holdEsc'), state: c.window.escMenu ? 'on' : 'off' }] },
       {
         title: t('help.g.campaign'),
         rows: [
           hk('regexMenu', 'help.k.regex'),
-          hk('zoneLayouts', 'help.k.layouts', c.layouts?.enabled !== false),
-          hk('passiveTree', 'help.k.tree', c.tree?.enabled !== false),
-          hk('stashPrices', 'help.k.stash', c.stash?.enabled !== false),
-          hk('runeshape', 'help.k.runes', c.runes?.enabled !== false),
-          hk('omnikey', 'help.k.omnikey', c.itemInfo.enabled && c.itemInfo.omnikey),
+          hk('zoneLayouts', 'help.k.layouts'),
+          hk('passiveTree', 'help.k.tree'),
+          hk('stashPrices', 'help.k.stash'),
+          hk('runeshape', 'help.k.runes'),
+          hk('omnikey', 'help.k.omnikey'),
           hk('next', 'help.k.next'),
           hk('prev', 'help.k.prev'),
           hk('pause', 'help.k.pause'),
           hk('toggleHud', 'help.k.hud'),
         ],
       },
-      { title: t('help.g.price'), rows: [hk('priceCheck', 'help.k.priceAuto', c.price.enabled), hk('priceLocked', 'help.k.priceLocked', c.price.enabled)] },
+      { title: t('help.g.price'), rows: [hk('priceCheck', 'help.k.priceAuto'), hk('priceLocked', 'help.k.priceLocked')] },
       { title: t('help.g.chat'), rows: [hk('macroMenu', 'help.k.macros'), hk('hideout', 'help.k.hideout')] },
     ];
   });
@@ -313,6 +307,11 @@ export class HelpDialogComponent {
   protected customize(): void {
     this.help.close();
     void this.router.navigateByUrl('/configuracoes?s=hotkeys');
+  }
+
+  protected openHelpTab(): void {
+    this.help.close();
+    void this.router.navigateByUrl('/ajuda');
   }
 
   protected url(u: string): void {

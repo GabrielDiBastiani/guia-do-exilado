@@ -62,6 +62,7 @@ export class ShellComponent {
     { path: '/guias', icon: 'book', label: 'nav.guides' },
     { path: '/builds', icon: 'swords', label: 'nav.builds' },
     { path: '/ferramentas', icon: 'sliders', label: 'nav.tools' },
+    { path: '/ajuda', icon: 'help', label: 'nav.help' },
   ];
 
   constructor() {
