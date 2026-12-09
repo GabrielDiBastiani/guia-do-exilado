@@ -23,6 +23,11 @@ function readHeader(text) {
     const p = PICK_RE.exec(line);
     if (p && !header[PICKS[p[1]]]) header[PICKS[p[1]]] = p[2].toUpperCase();
   }
+  // Other authors may write their own `# TYPE:`; only NeverSink's numbered strictness (and its style) is shown.
+  if (!/^\d-/.test(header.strictness)) {
+    header.strictness = '';
+    header.style = '';
+  }
   return header;
 }
 

@@ -409,6 +409,8 @@ test('the strictness and style chosen on FilterBlade are read from the header', 
   assert.equal(h.strictness, '2-SEMI-STRICT');
   assert.equal(h.style, 'COBALT');
   assert.equal(readHeader('# TYPE: <script>\n').strictness, '');
+  // Another author's own `# TYPE:` is not a NeverSink strictness.
+  assert.deepEqual([readHeader('# TYPE: SSF\n# STYLE: DARK\n').strictness, readHeader('# TYPE: SSF\n# STYLE: DARK\n').style], ['', '']);
 });
 
 test('only PoE2 online filters are listed', () => {

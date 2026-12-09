@@ -251,6 +251,10 @@ function liveMessage(err) {
       return tr('Essa busca não está mais na lista.', 'This search is no longer on the list.');
     case 'invalid':
       return tr('Link de busca do trade inválido.', 'Invalid trade search link.');
+    case 'query':
+      return tr('Essa busca não pode virar busca ao vivo.', 'This search cannot become a live search.');
+    case 'price':
+      return tr('Preço máximo inválido.', 'Invalid maximum price.');
     case 'login':
       return tr('Entre na sua conta do trade para usar a busca ao vivo.', 'Sign in to the trade site to use live search.');
     case 'game':
@@ -262,10 +266,10 @@ function liveMessage(err) {
 
 // From the price check: its search plus the player's maximum price (already inside the query).
 function checkQuery(league, query, maxPrice) {
-  if (typeof league !== 'string' || !LEAGUE_RE.test(league)) throw new LiveError('invalid');
-  if (!query || typeof query !== 'object' || Array.isArray(query) || JSON.stringify(query).length > QUERY_MAX_CHARS) throw new LiveError('invalid');
+  if (typeof league !== 'string' || !LEAGUE_RE.test(league)) throw new LiveError('query');
+  if (!query || typeof query !== 'object' || Array.isArray(query) || JSON.stringify(query).length > QUERY_MAX_CHARS) throw new LiveError('query');
   const amount = Number(maxPrice?.amount);
-  if (!(amount > 0 && amount < 1e7) || !CURRENCIES.has(maxPrice?.currency)) throw new LiveError('invalid');
+  if (!(amount > 0 && amount < 1e7) || !CURRENCIES.has(maxPrice?.currency)) throw new LiveError('price');
   return { amount, currency: maxPrice.currency };
 }
 

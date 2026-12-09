@@ -280,5 +280,21 @@ await test('pausar e renovar enquanto reconecta não deixa conexão sobrando', a
   assert.equal(live.list()[0].status, 'connecting');
 });
 
+await test('se a conferência do login falhar, a busca pausa em vez de ficar presa', async () => {
+  let broken = false;
+  const { live, sockets, clock } = setup({ canSign: async () => {
+    if (broken) throw new Error('cookie store');
+    return true;
+  } });
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  sockets[0].onopen();
+  broken = true;
+  sockets[0].onclose({ code: 1006 });
+  await clock.advance(RETRY_MS[0] * 2);
+  const [s] = live.list();
+  assert.equal(s.status, 'paused');
+  assert.equal(s.reason, 'failed');
+});
+
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `busca ao vivo: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);

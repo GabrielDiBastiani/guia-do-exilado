@@ -19,7 +19,7 @@ const PLACE_FY = 0.32;
 const MIN_SIZE = 120;
 const MAX_SIZE = 1400;
 // Content size in page pixels; the window is this times the zoom. awayHidden = hidden only because the game lost focus.
-const liveState = { visible: false, booting: false, awayHidden: false, width: 380, height: 220, panel: false, payload: null };
+const liveState = { visible: false, booting: false, awayHidden: false, width: 380, height: 220, panel: false, payload: null, pendingDing: false };
 
 function createLiveWindow() {
   overlayDrag.unpin(KIND); // a pin from a previous session does not carry over
@@ -87,6 +87,8 @@ function isLiveOpen() {
 
 // auto = a new listing or warning: shown on top of what is open, never closing it. Only with the game in front.
 async function openLive({ auto, ding }) {
+  // A listing that arrives while the window is still being made keeps its sound for when it shows.
+  if (ding && foregroundInfo().poeFocused) liveState.pendingDing = true;
   if (liveState.booting) return;
   if (!foregroundInfo().poeFocused) return void (liveState.awayHidden = hasContent());
   if (!auto) overlayExclusive.closeOthers(KIND);
@@ -99,10 +101,14 @@ async function openLive({ auto, ding }) {
     } finally {
       liveState.booting = false;
     }
-    if (!ok || !shared.liveWin || shared.liveWin.isDestroyed() || !foregroundInfo().poeFocused) return dlog('busca ao vivo: card não abriu', { pronto: ok });
+    if (!ok || !shared.liveWin || shared.liveWin.isDestroyed() || !foregroundInfo().poeFocused) {
+      liveState.pendingDing = false;
+      return dlog('busca ao vivo: card não abriu', { pronto: ok });
+    }
   }
   if (!hasContent()) return;
-  sendState(ding);
+  sendState(liveState.pendingDing);
+  liveState.pendingDing = false;
   if (!liveState.visible) {
     placeLiveWindow();
     shared.liveWin.showInactive();

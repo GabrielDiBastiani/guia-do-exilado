@@ -139,9 +139,10 @@ class LiveSearches {
     s.status = 'connecting';
     s.reason = '';
     const gen = s.gen;
-    const signed = await this.canSign();
+    const signed = await this.signedIn();
     // Paused, removed or started again while waiting.
     if (!this.searches.has(s.id) || s.gen !== gen) return;
+    if (signed === null) return this.pause(s, 'failed');
     if (!signed) return this.pause(s, 'login');
     this.arm(s);
     await this.connect(s);
@@ -210,10 +211,21 @@ class LiveSearches {
 
   async reconnect(s) {
     const gen = s.gen;
-    const signed = await this.canSign();
+    const signed = await this.signedIn();
     if (!this.searches.has(s.id) || s.gen !== gen) return;
+    if (signed === null) return this.pause(s, 'failed');
     if (!signed) return this.pause(s, 'login');
     await this.connect(s);
+  }
+
+  // null when the check itself failed: the search pauses instead of waiting forever.
+  async signedIn() {
+    try {
+      return !!(await this.canSign());
+    } catch (err) {
+      this.log('busca ao vivo: login não conferido', { msg: String(err?.message || err) });
+      return null;
+    }
   }
 
   async message(s, socket, data) {
