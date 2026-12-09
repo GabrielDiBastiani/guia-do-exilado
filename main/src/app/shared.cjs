@@ -26,6 +26,9 @@ module.exports = {
   followWin: null,
   noticeWin: null,
 
+  // --- slot: live ---
+  liveWin: null,
+
   exclusiveOverlays: new Map(),
 
   widgetWins: {},
@@ -52,6 +55,9 @@ module.exports = {
   hotkeyConflicts: new Set(),
   lastFg: { available: false, poeFocused: false },
   onGameFocused: [],
+  // Called once when the game window disappears (closed), after the 8 s grace.
+  onGameGone: [],
+  gameMissing: false,
   escHeld: false,
   quitting: false,
 };

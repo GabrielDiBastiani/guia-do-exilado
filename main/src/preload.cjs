@@ -185,6 +185,27 @@ contextBridge.exposeInMainWorld('exilado', {
     noticeSize: (w, h) => ipcRenderer.send('follow:notice-size', w, h),
   },
 
+  // --- slot: live ---
+  live: {
+    state: () => ipcRenderer.invoke('live:state'),
+    addLink: (url, name) => ipcRenderer.invoke('live:add-link', String(url ?? ''), String(name ?? '')),
+    addQuery: (league, query, name, maxPrice) => ipcRenderer.invoke('live:add-query', String(league ?? ''), query, String(name ?? ''), maxPrice),
+    renew: (id) => ipcRenderer.invoke('live:renew', String(id ?? '')),
+    remove: (id) => ipcRenderer.invoke('live:remove', String(id ?? '')),
+    clearFound: () => ipcRenderer.invoke('live:clear-found'),
+    travel: (key) => ipcRenderer.invoke('live:travel', String(key ?? '')),
+    whisper: (key) => ipcRenderer.invoke('live:whisper', String(key ?? '')),
+    dismiss: (key) => ipcRenderer.send('live:dismiss', String(key ?? '')),
+    openTab: () => ipcRenderer.send('live:open-tab'),
+    onState: on('live:state'),
+    onCard: on('live:card'),
+    size: (w, h) => ipcRenderer.send('live:card-size', w, h),
+    close: () => ipcRenderer.send('live:card-close'),
+    dragStart: () => ipcRenderer.send('live:card-drag-start'),
+    dragEnd: () => ipcRenderer.send('live:card-drag-end'),
+    pin: (pinned) => ipcRenderer.send('live:card-pin', !!pinned),
+  },
+
   lootfilter: {
     status: () => ipcRenderer.invoke('lootfilter:status'),
     pickFolder: () => ipcRenderer.invoke('lootfilter:pick-folder'),

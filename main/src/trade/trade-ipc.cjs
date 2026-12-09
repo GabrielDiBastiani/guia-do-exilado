@@ -5,6 +5,16 @@ const { dlog } = require('../app/debug-log.cjs');
 const chat = require('../shortcuts/chat.cjs');
 const tradeAuth = require('./trade-auth.cjs');
 
+// One message per player click, only with PoE2 focused; only the '@account ...' text the site provides, never '/' commands.
+let lastWhisperAt = 0;
+function sendWhisper(text) {
+  const msg = String(text || '').split(/\r?\n/)[0].trim();
+  if (!/^@\S+ \S/.test(msg) || msg.length > 256 || Date.now() - lastWhisperAt < 3000) return false;
+  lastWhisperAt = Date.now();
+  chat.sendChatCommand(msg).catch((err) => dlog('whisper: erro', { msg: err.message }));
+  return true;
+}
+
 function registerTradeIpc() {
   const priceCall = (fn) => async (_e, ...args) => {
     try {
@@ -14,14 +24,7 @@ function registerTradeIpc() {
       return { ok: false, error: String(err.message || err), retry: err.retry || 0, status: err.status || 0 };
     }
   };
-  // One message per player click, only with PoE2 focused; only the '@account ...' text the site provides, never '/' commands.
-  let lastWhisperAt = 0;
-  ipcMain.on('price:whisper', (_e, text) => {
-    const msg = String(text || '').split(/\r?\n/)[0].trim();
-    if (!/^@\S+ \S/.test(msg) || msg.length > 256 || Date.now() - lastWhisperAt < 3000) return;
-    lastWhisperAt = Date.now();
-    chat.sendChatCommand(msg).catch((err) => dlog('whisper: erro', { msg: err.message }));
-  });
+  ipcMain.on('price:whisper', (_e, text) => void sendWhisper(text));
   ipcMain.on('price:log-unmatched', (_e, list) => {
     if (!Array.isArray(list) || !list.length) return;
     const mods = list.slice(0, 60).map((m) => `${String(m?.id ?? '').slice(0, 8)}: ${String(m?.text ?? '').slice(0, 120)}`);
@@ -40,4 +43,4 @@ function registerTradeIpc() {
   ipcMain.handle('price:ninja', priceCall((league, type, force) => shared.trade.ninja(String(league), String(type), force === true)));
 }
 
-Object.assign(exports, { registerTradeIpc });
+Object.assign(exports, { registerTradeIpc, sendWhisper });

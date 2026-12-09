@@ -191,6 +191,7 @@ export interface AppConfig {
     stashPrices: string;
     runeshape: string;
     followBuild: string;
+    liveSearch: string;
     gemSetPrev: string;
     gemSetNext: string;
     treePrev: string;
@@ -226,6 +227,10 @@ export interface AppConfig {
   // --- slot: follow ---
   // activeId = followed build file in userData/follow; notify = in-game notice when the character reaches a new stage.
   follow: { enabled: boolean; activeId: string; notify: boolean; pos?: { x: number; y: number } | null; pinned?: boolean };
+
+  // --- slot: live ---
+  // card = show new listings over the game (off: only the Windows notification); pos/pinned are changed by the main process.
+  live: { card: boolean; sound: boolean; volume: number; pos?: { x: number; y: number } | null; pinned?: boolean };
 
   price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; defaultAll: boolean };
   pob: PobConfig;
@@ -380,7 +385,7 @@ export interface PersistedState {
   history: TimerRun[];
 }
 
-export type OverlaySizeKind = 'hud' | 'alarm' | 'note' | 'price' | 'compare' | 'layouts' | 'gems' | 'tree' | 'stash' | 'runes' | 'follow' | 'notice';
+export type OverlaySizeKind = 'hud' | 'alarm' | 'note' | 'price' | 'compare' | 'layouts' | 'gems' | 'tree' | 'stash' | 'runes' | 'follow' | 'notice' | 'live';
 
 export interface LayoutArea {
   areaId: string;

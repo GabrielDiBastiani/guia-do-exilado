@@ -3,6 +3,7 @@ import type { ExiladoBridge } from '../../../../ipc/types';
 import type { AppConfig } from './models';
 import type { FollowBuild } from '../../../../ipc/models';
 import { demoFollowBuild } from '../builds/follow/follow-demo';
+import { demoLiveCard, demoLiveState } from '../live-search/live-demo';
 
 export type * from '../../../../ipc/types';
 
@@ -243,6 +244,37 @@ function browserFallback(): ExiladoBridge {
         resetPosition: () => {},
         onNotice: () => () => {},
         noticeSize: () => {},
+      };
+    })(),
+
+    // --- slot: live ---
+    // Browser test: #/ferramentas?tab=live&demo=1 and #/live-card?demo=1 (add &panel=1 for the list) use sample data (live-demo.ts).
+    live: ((): ExiladoBridge['live'] => {
+      const demo = () => /[?&]demo=1/.test(location.hash);
+      const empty = { searches: [], found: [], max: 3, runMs: 30 * 60 * 1000, warnMs: 2 * 60 * 1000 };
+      const state = async () => ({ ok: true as const, data: demo() ? demoLiveState() : empty });
+      const fail = async () => ({ ok: false as const, error: appOnly() });
+      return {
+        state,
+        addLink: fail,
+        addQuery: fail,
+        renew: state,
+        remove: state,
+        clearFound: state,
+        travel: fail,
+        whisper: fail,
+        dismiss: () => {},
+        openTab: () => {},
+        onState: noop,
+        onCard: (cb) => {
+          if (demo()) setTimeout(() => cb(demoLiveCard(/[?&]panel=1/.test(location.hash))), 0);
+          return () => {};
+        },
+        size: () => {},
+        close: () => {},
+        dragStart: () => {},
+        dragEnd: () => {},
+        pin: () => {},
       };
     })(),
 

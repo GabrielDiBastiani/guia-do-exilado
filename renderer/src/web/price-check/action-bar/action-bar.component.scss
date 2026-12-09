@@ -142,3 +142,69 @@
   overflow: visible;
   white-space: nowrap;
 }
+
+.trade.on {
+  border-color: var(--copper-2);
+  background: linear-gradient(180deg, #5a4026, #3c2a14);
+}
+
+// Live search panel, right above the bottom bar.
+.wbar {
+  margin-top: 6px;
+  padding: 7px 8px 6px;
+  border: 1px solid #5a4733;
+  border-radius: 8px;
+  background: #1b140e;
+}
+
+.w-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  .grow {
+    flex: 1;
+  }
+}
+
+.w-l {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.wmax {
+  width: 64px;
+  padding: 3px 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: #110e0b;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.wcur {
+  padding: 2px 7px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  &.on {
+    border-color: var(--copper);
+    color: var(--title);
+  }
+}
+
+.w-msg {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  &.good {
+    color: var(--ok);
+  }
+  &.bad {
+    color: var(--danger);
+  }
+}

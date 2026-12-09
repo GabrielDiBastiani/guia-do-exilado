@@ -30,6 +30,9 @@ const runesWindow = require('../windowing/runes-window.cjs');
 // --- slot: follow ---
 const followWindow = require('../windowing/follow-window.cjs');
 
+// --- slot: live ---
+const liveWindow = require('../windowing/live-window.cjs');
+
 // --- slot: anoints ---
 const anointsIpc = require('../anoints/anoints-ipc.cjs');
 
@@ -60,6 +63,9 @@ function registerAppIpc() {
 
     // --- slot: follow ---
     if (next.follow && typeof next.follow === 'object') next.follow = { ...next.follow, activeId: prev?.follow?.activeId ?? '', pos: prev?.follow?.pos ?? null, pinned: prev?.follow?.pinned === true };
+
+    // --- slot: live ---
+    if (next.live && typeof next.live === 'object') next.live = { ...next.live, pos: prev?.live?.pos ?? null, pinned: prev?.live?.pinned === true };
 
     // --- slot: anoints ---
     // A save built just before the omnikey count arrived keeps the new count.
@@ -93,6 +99,9 @@ function registerAppIpc() {
 
       // --- slot: follow ---
       followWindow.resizeFollowWindow();
+
+      // --- slot: live ---
+      liveWindow.resizeLiveWindow();
 
       if (shared.hudWin) {
         const b = shared.hudWin.getBounds();

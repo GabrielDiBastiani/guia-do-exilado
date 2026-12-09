@@ -99,6 +99,8 @@ function zoomOf(win) {
   // --- slot: follow ---
   if (win === shared.followWin) return kindZoom('follow');
   if (win === shared.noticeWin) return kindZoom('notice');
+  // --- slot: live ---
+  if (win === shared.liveWin) return kindZoom('live');
   if (win === shared.widgetWins?.alarm) return kindZoom('alarm');
   if (win === shared.widgetWins?.note) return kindZoom('note');
   return overlayZoom();

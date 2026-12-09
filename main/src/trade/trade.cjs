@@ -12,6 +12,8 @@ const ALLOWED_HOSTS = new Set(['www.pathofexile.com', 'br.pathofexile.com', 'poe
 // Only the modifier list, to translate items copied from a Portuguese client.
 const GGG_PT = 'https://br.pathofexile.com';
 const MAX_WAIT_MS = 1500;
+// Live search: a batch that cannot go out soon is dropped, never queued (the price check shares the same limit).
+const LIVE_WAIT_MS = 3000;
 const UPGRADE_WAIT_MS = 15_000;
 const UPGRADE_MAX_PAGES = 10;
 const UPGRADE_WEIGHT_STEPS = 5;
@@ -353,6 +355,13 @@ class TradeClient {
     return this.remember(key, (j.result || []).filter(Boolean));
   }
 
+  // Live search may send one signed token for a batch of new listings; it dies in seconds, so it is fetched once and never cached.
+  async fetchLiveBatch(token, queryId) {
+    if (typeof token !== 'string' || !/^[A-Za-z0-9._-]{16,4096}$/.test(token) || !/^[A-Za-z0-9_-]+$/.test(String(queryId))) throw new TradeError(tr('Consulta inválida', 'Invalid query'));
+    const j = await this.http(`${GGG}/api/trade2/fetch/${token}?query=${queryId}&realm=poe2`, { gate: 'fetch', maxWaitMs: LIVE_WAIT_MS, requireLogin: true, fresh: true });
+    return (j.result || []).filter(Boolean);
+  }
+
   // Same request as the site's "Travel to Hideout" button: one per player click, signed in only, no retry.
   async travelToHideout(token) {
     if (typeof token !== 'string' || !/^[A-Za-z0-9._~+/=-]{16,4096}$/.test(token)) throw new TradeError(tr('Anúncio sem viagem ao esconderijo.', 'This listing has no hideout travel.'));
@@ -667,4 +676,4 @@ class TradeClient {
   }
 }
 
-module.exports = { TradeClient, TradeError };
+module.exports = { TradeClient, TradeError, LIVE_WAIT_MS };

@@ -26,6 +26,9 @@ const runesWindow = require('../windowing/runes-window.cjs');
 const followWindow = require('../windowing/follow-window.cjs');
 const noticeWindow = require('../windowing/notice-window.cjs');
 
+// --- slot: live ---
+const liveWindow = require('../windowing/live-window.cjs');
+
 // Held 250 ms: opens the Guide (the game gets no ESC). Quick tap: closes ours first, else forwards ONE ESC.
 let escWatch = null;
 
@@ -51,6 +54,9 @@ function openGuideOverGame() {
   // --- slot: follow ---
   followWindow.closeFollow();
   noticeWindow.hideNotice();
+
+  // --- slot: live ---
+  liveWindow.closeLive();
 
   mainWindow.showMainOverGame();
 }

@@ -29,6 +29,9 @@ const runesWindow = require('../windowing/runes-window.cjs');
 // --- slot: follow ---
 const followWindow = require('../windowing/follow-window.cjs');
 
+// --- slot: live ---
+const liveWindow = require('../windowing/live-window.cjs');
+
 const OPEN_GUIDE_KEY = 'Shift+Space';
 
 // Windows repeats a held hotkey: each one runs once per press (ESC has its own hold logic).
@@ -117,6 +120,9 @@ function registerHotkeys() {
 
   // --- slot: follow ---
   if (shared.config?.follow?.enabled !== false) bindFn(hk.followBuild ?? 'Alt+B', () => followWindow.toggleFollow());
+
+  // --- slot: live ---
+  bindFn(hk.liveSearch ?? 'F8', () => liveWindow.toggleLivePanel());
 
   if (shared.config?.price?.enabled !== false) {
     if (hk.priceLocked && hk.priceLocked === hk.priceCheck) dlog('atalhos de preço iguais: só o primeiro vale', { key: hk.priceLocked });

@@ -12,14 +12,16 @@ import { NotesComponent } from '../notes/notes.component';
 import { TradesComponent } from './trades.component';
 // --- slot: anoints --- (import the Anoints tab component here and add it to `imports`)
 import { AnointsComponent } from '../anoints/anoints.component';
+// --- slot: live ---
+import { LiveSearchComponent } from '../live-search/live-search.component';
 
 // --- slot: anoints --- (add 'anoints' to Tab and TAB_IDS)
-type Tab = 'alarm' | 'notes' | 'trades' | 'macros' | 'craft' | 'anoints' | 'profit';
-const TAB_IDS: Tab[] = ['macros', 'craft', 'anoints', 'profit', 'alarm', 'notes', 'trades'];
+type Tab = 'alarm' | 'notes' | 'trades' | 'macros' | 'craft' | 'anoints' | 'profit' | 'live';
+const TAB_IDS: Tab[] = ['macros', 'craft', 'anoints', 'live', 'profit', 'alarm', 'notes', 'trades'];
 
 @Component({
   selector: 'app-tools',
-  imports: [SideNavComponent, AlarmsComponent, CraftComponent, NotesComponent, TradesComponent, MacrosComponent, ComingSoonComponent, AnointsComponent],
+  imports: [SideNavComponent, AlarmsComponent, CraftComponent, NotesComponent, TradesComponent, MacrosComponent, ComingSoonComponent, AnointsComponent, LiveSearchComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tools.component.html',
   styleUrl: './tools.component.scss',
@@ -34,6 +36,8 @@ export class ToolsComponent {
     { id: 'craft', icon: 'hammer', label: 'tools.tab.craft' },
     // --- slot: anoints --- ({ id: 'anoints', icon: ..., label: 'anoints.title' })
     { id: 'anoints', icon: 'drop', label: 'anoints.title' },
+    // --- slot: live ---
+    { id: 'live', icon: 'bell', label: 'live.title' },
     { id: 'profit', icon: 'spark', label: 'tools.tab.profit' },
     { id: 'alarm', icon: 'timer', label: 'tools.tab.alarm' },
     { id: 'notes', icon: 'book', label: 'tools.tab.notes' },

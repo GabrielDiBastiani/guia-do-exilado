@@ -22,6 +22,9 @@ const runesWindow = require('./runes-window.cjs');
 const followWindow = require('./follow-window.cjs');
 const noticeWindow = require('./notice-window.cjs');
 
+// --- slot: live ---
+const liveWindow = require('./live-window.cjs');
+
 // Closed after 3 min without the game (frees ~320 MB for people not playing).
 let overlayCoolTimer = null;
 
@@ -60,6 +63,9 @@ function trackGameForOverlays(inGame) {
       // --- slot: follow ---
       if (shared.followWin && !followWindow.isFollowOpen()) shared.followWin.destroy();
       if (shared.noticeWin && !noticeWindow.isNoticeShown()) shared.noticeWin.destroy();
+
+      // --- slot: live ---
+      if (shared.liveWin && !liveWindow.isLiveOpen()) shared.liveWin.destroy();
 
       if (shared.itemWin && !itemWindow.isItemVisible()) shared.itemWin.destroy();
       if (shared.compareWin && !compareWindow.isCompareVisible() && !compareWindow.hasPendingCompare()) shared.compareWin.destroy();

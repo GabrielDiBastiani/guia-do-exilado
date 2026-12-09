@@ -59,6 +59,9 @@ const noticeWindow = require('./windowing/notice-window.cjs');
 const followIpc = require('./follow/follow-ipc.cjs');
 const followPages = require('./follow/page-window.cjs');
 
+// --- slot: live ---
+const tradeLiveIpc = require('./trade/trade-live-ipc.cjs');
+
 // Test-only switches that loosen the focus and clipboard checks never apply to a release build.
 if (app.isPackaged) {
   delete process.env.GDE_SNAPSHOT_DIR;
@@ -128,6 +131,9 @@ function registerIpc() {
   followIpc.registerFollowIpc();
   followWindow.registerFollowWindowIpc();
   noticeWindow.registerNoticeIpc();
+
+  // --- slot: live ---
+  tradeLiveIpc.registerTradeLiveIpc();
 }
 
 app.on('second-instance', () => mainWindow.showMain());
@@ -218,6 +224,7 @@ app.on('will-quit', () => {
   shared.channel?.stop();
   shared.obs?.stop();
   obsMirror.stopObsMirror();
+  tradeLiveIpc.stopTradeLive();
   logSession.stopWatcher();
 });
 

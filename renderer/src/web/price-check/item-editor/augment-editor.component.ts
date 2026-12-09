@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { bridge } from '../../background/bridge';
 import { TPipe } from '../../i18n/i18n';
 import { GamePipe } from '../game-text.service';
 import { ClickOutsideDirective } from '../../ui/click-outside.directive';
 import { PriceCheckState } from '../price-check.state';
+import { startTyping, stopTyping } from '../text-focus';
 import { PriceDataService } from '../trade/price-data.service';
 
 @Component({
@@ -57,19 +57,6 @@ export class AugmentEditorComponent {
     this.state.dirty.set(true);
   }
 
-  // Read-only until clicked (the window does not steal focus from the game).
-  protected editText(ev: Event): void {
-    const el = ev.target as HTMLInputElement;
-    if (!el.readOnly) return;
-    el.readOnly = false;
-    bridge.price.focus();
-    el.focus();
-  }
-
-  protected doneText(ev: Event): void {
-    const el = ev.target as HTMLInputElement;
-    el.readOnly = true;
-    el.blur();
-    bridge.price.blur();
-  }
+  protected readonly editText = startTyping;
+  protected readonly doneText = stopTyping;
 }

@@ -810,6 +810,9 @@ export interface ExiladoBridge {
   // --- slot: follow ---
   follow: ExiladoFollowApi;
 
+  // --- slot: live ---
+  live: ExiladoLiveApi;
+
   lootfilter: ExiladoLootfilterApi;
   pobTrader: ExiladoPobTraderApi;
   price: ExiladoPriceApi;
@@ -1014,4 +1017,94 @@ export interface ExiladoRunesApi {
   // False when Windows refused.
   focus(): Promise<boolean>;
   blur(): void;
+}
+
+// --- slot: live --- (live search: Ferramentas › Busca ao vivo, the price check button and the card #/live-card)
+export type LiveStatus = 'connecting' | 'live' | 'retrying' | 'paused';
+// time = the 30 min ended, game = the game closed, login = trade login missing or refused, failed = the site kept closing the connection.
+export type LivePauseReason = '' | 'time' | 'game' | 'login' | 'failed';
+export type LiveCurrency = 'exalted' | 'divine' | 'chaos';
+
+export interface LiveSearchInfo {
+  id: string;
+  name: string;
+  league: string;
+  searchId: string;
+  url: string;
+  status: LiveStatus;
+  reason: LivePauseReason;
+  // 0 while paused.
+  expiresAt: number;
+  found: number;
+  maxPrice: { amount: number; currency: LiveCurrency; text?: string; image?: string } | null;
+}
+
+export interface LiveListing {
+  key: string;
+  searchId: string;
+  searchName: string;
+  at: number;
+  name: string;
+  typeLine: string;
+  rarity: string;
+  icon: string;
+  ilvl: number;
+  // text and image: the currency's name and picture (empty when the site data is not loaded).
+  price: { amount: number; currency: string; text: string; image: string } | null;
+  online: boolean;
+  // When the hideout travel stops working (0 = no travel).
+  tokenExp: number;
+  canTravel: boolean;
+  canWhisper: boolean;
+}
+
+export interface LiveState {
+  searches: LiveSearchInfo[];
+  found: LiveListing[];
+  max: number;
+  runMs: number;
+  warnMs: number;
+}
+
+export interface LiveWarning {
+  id: string;
+  name: string;
+  expiresAt: number;
+}
+
+export interface LiveCardState {
+  searches: LiveSearchInfo[];
+  rows: LiveListing[];
+  // Listings that did not fit on the card.
+  more: number;
+  warnings: LiveWarning[];
+  sound: boolean;
+  volume: number;
+  // Opened by its key: the list of searches shows too.
+  panel: boolean;
+  // A new listing just arrived: play the sound.
+  ding: boolean;
+}
+
+export interface ExiladoLiveApi {
+  state(): Promise<PriceReply<LiveState>>;
+  addLink(url: string, name: string): Promise<PriceReply<LiveState>>;
+  // query = the price check search with the maximum price already in it.
+  addQuery(league: string, query: unknown, name: string, maxPrice: { amount: number; currency: LiveCurrency }): Promise<PriceReply<LiveState>>;
+  renew(id: string): Promise<PriceReply<LiveState>>;
+  remove(id: string): Promise<PriceReply<LiveState>>;
+  clearFound(): Promise<PriceReply<LiveState>>;
+  travel(key: string): Promise<PriceReply<{ success: boolean }>>;
+  whisper(key: string): Promise<PriceReply<boolean>>;
+  dismiss(key: string): void;
+  openTab(): void;
+  onState(cb: (state: LiveState) => void): Unsub;
+  // #/live-card
+  onCard(cb: (state: LiveCardState) => void): Unsub;
+  // Page pixels (the window is this times the overlay zoom).
+  size(width: number, height: number): void;
+  close(): void;
+  dragStart(): void;
+  dragEnd(): void;
+  pin(pinned: boolean): void;
 }

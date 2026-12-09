@@ -41,6 +41,9 @@ const runesWindow = require('../windowing/runes-window.cjs');
 const followWindow = require('../windowing/follow-window.cjs');
 const noticeWindow = require('../windowing/notice-window.cjs');
 
+// --- slot: live ---
+const liveWindow = require('../windowing/live-window.cjs');
+
 const widgets = require('../windowing/widgets.cjs');
 const { showOverlay, hideOverlay } = require('../windowing/overlay-show.cjs');
 
@@ -178,6 +181,7 @@ function updateGameMissing(fg) {
   const now = Date.now();
   if (!fg.available) {
     gameMissing = false;
+    shared.gameMissing = false;
     return;
   }
   if (fg.poeFocused) gameSeenAt = now;
@@ -188,7 +192,19 @@ function updateGameMissing(fg) {
   const missing = now - gameSeenAt > 8000 && !process.env.GDE_SNAPSHOT_DIR;
   if (missing !== gameMissing) {
     gameMissing = missing;
+    shared.gameMissing = missing;
+    if (missing) notifyGameGone();
     dlog('jogo não encontrado', { ausente: missing });
+  }
+}
+
+function notifyGameGone() {
+  for (const fn of shared.onGameGone) {
+    try {
+      fn();
+    } catch (err) {
+      dlog('jogo fechado: aviso falhou', { msg: String(err?.message || err) });
+    }
   }
 }
 
@@ -271,6 +287,9 @@ function pollEnv() {
     followWindow.closeFollow();
   }
   if (noticeWindow.isNoticeShown() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) noticeWindow.hideNotice();
+
+  // --- slot: live ---
+  if (!process.env.GDE_SNAPSHOT_DIR) liveWindow.setLiveGameFocus(!!fg.poeFocused);
 
   updateGameElevated(fg);
   updateGameMissing(fg);

@@ -28,6 +28,9 @@ export const routes: Routes = [
   { path: 'follow', loadComponent: () => import('./builds/follow/card/follow-card.component').then((m) => m.FollowCardComponent) },
   { path: 'notice', loadComponent: () => import('./builds/follow/notice/follow-notice.component').then((m) => m.FollowNoticeComponent) },
 
+  // --- slot: live ---
+  { path: 'live-card', loadComponent: () => import('./live-search/live-card.component').then((m) => m.LiveCardComponent) },
+
   {
     path: '',
     loadComponent: () => import('./shell/shell.component').then((m) => m.ShellComponent),
