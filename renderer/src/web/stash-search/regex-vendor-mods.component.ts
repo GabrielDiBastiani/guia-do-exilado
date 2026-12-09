@@ -48,7 +48,7 @@ export class RegexVendorModsComponent {
     const cls = this.state.classes();
     const spell = ['wands', 'sceptres', 'staves', 'foci'].some((c) => cls.has(c));
     const attack = ['bows', 'crossbows', 'spears', 'claws', 'daggers', 'flails', 'maces1', 'maces2', 'qstaves', 'talismans', 'swords1', 'swords2', 'axes1', 'axes2'].some((c) => cls.has(c));
-    const armour = ['helmets', 'body', 'gloves', 'boots', 'shields', 'bucklers'].some((c) => cls.has(c));
+    const armour = ['helmets', 'body', 'gloves', 'boots', 'shields', 'tower', 'crest', 'targes', 'bucklers'].some((c) => cls.has(c));
     const jewel = ['amulets', 'rings', 'belts'].some((c) => cls.has(c));
     const hot = new Set<string>();
     if (spell) ['damage:spelldmg', 'speed:cspd', 'skills:spell', 'skills:anyskill', 'defmods:mana', 'defmods:spirit'].forEach((k) => hot.add(k));

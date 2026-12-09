@@ -288,7 +288,7 @@ function registerLootfilterIpc() {
   );
   ipcMain.handle(
     'lootfilter:sounds',
-    call(() => ({ game: !!sounds.installDir(), custom: sounds.listCustom(gameDir()) })),
+    call(async () => ({ game: !!(await sounds.installDir()), custom: sounds.listCustom(gameDir()) })),
   );
   ipcMain.handle(
     'lootfilter:sound',

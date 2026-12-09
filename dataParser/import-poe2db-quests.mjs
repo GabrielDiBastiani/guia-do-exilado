@@ -55,6 +55,9 @@ if (en.length !== pt.length) throw new Error(`poe2db: ${en.length} quests in Eng
 const shifted = en.findIndex((q, i) => q.optional !== pt[i].optional || actNo(q.act) !== actNo(pt[i].act));
 if (shifted >= 0) throw new Error(`poe2db: English and Portuguese lists do not line up at quest ${shifted + 1} (${en[shifted].name}). quests.json was not touched.`);
 
+// Interlude quests the 1.0 patch disabled; poe2db may still list them.
+const DISABLED_IN_1_0 = new Set(['Recruit the Ezomytes', 'Recruit the Maraketh', 'Recruit the Vaal', 'Clearing the Way', 'Howling Winds', 'Siege of Oriath']);
+
 const out = en.map((q, i) => ({
   name: q.name,
   namePt: pt[i]?.name,
@@ -62,7 +65,7 @@ const out = en.map((q, i) => ({
   optional: q.optional,
   reward: q.reward || undefined,
   rewardPt: pt[i]?.reward || undefined,
-}));
+})).filter((q) => !DISABLED_IN_1_0.has(q.name));
 fs.writeFileSync(
   path.resolve('renderer/public/data/quests.json'),
   JSON.stringify({ _source: 'Missões e recompensas de poe2db.tw (/us/Quest e /pt/Quest).', quests: out }, null, 1),

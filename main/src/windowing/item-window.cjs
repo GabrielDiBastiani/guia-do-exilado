@@ -29,7 +29,8 @@ function createItemWindow() {
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   shared.itemWin.setAlwaysOnTop(true, 'screen-saver');
-  shared.itemWin.setIgnoreMouseEvents(true, { forward: true });
+  // Forwarding installs a system-wide mouse hook on Windows: only while the card is shown (hideItem/doShowItem).
+  shared.itemWin.setIgnoreMouseEvents(true);
   shared.itemWin.loadURL(overlays.overlayUrl('item', 'item'));
   shared.itemWin.webContents.on('did-finish-load', () => applyZoom(shared.itemWin));
   shared.itemWin.on('closed', () => (shared.itemWin = null));
@@ -105,13 +106,14 @@ function doShowItem(text) {
   itemState.visible = true;
   overlays.send(shared.itemWin, 'item:show', text);
   placeItemWindow();
+  shared.itemWin.setIgnoreMouseEvents(true, { forward: true });
   shared.itemWin.showInactive();
 }
 
 function hideItem() {
   if (!shared.itemWin || !itemState.visible) return;
   itemState.visible = false;
-  shared.itemWin.setIgnoreMouseEvents(true, { forward: true });
+  shared.itemWin.setIgnoreMouseEvents(true);
   shared.itemWin.hide();
 }
 
@@ -124,7 +126,7 @@ function registerItemIpc() {
   // Only on a player click; the item text goes to the browser.
   ipcMain.on('item:craft', (_e, text) => openCraftOfExile(String(text ?? '')));
   ipcMain.on('item:interactive', (_e, on) => {
-    if (shared.itemWin) shared.itemWin.setIgnoreMouseEvents(!on, { forward: true });
+    if (shared.itemWin && itemState.visible) shared.itemWin.setIgnoreMouseEvents(!on, { forward: true });
   });
 }
 

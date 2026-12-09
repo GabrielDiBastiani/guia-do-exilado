@@ -325,11 +325,10 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       return { ok: true, item, added, removed, rerolled: true };
     }
     case 'fracture': {
-      if (src.rarity !== 'rare' || src.mods.length < 4) return fail('craft.err.fractureNeed4');
       if (src.mods.some((m) => m.fractured)) return fail('craft.err.alreadyFractured');
-      // An unrevealed desecrated modifier is never fractured (that is what allows the fracture tech with 3 lines).
-      const cand = item.mods.filter((x) => !x.unrevealed && !x.fractured);
-      if (!cand.length) return fail('craft.err.noRemovable');
+      // Since 1.0 desecrated modifiers (revealed or not) can't be fractured and don't count toward the 4.
+      const cand = item.mods.filter((x) => x.src !== 'desecrated' && !x.unrevealed);
+      if (src.rarity !== 'rare' || cand.length < 4) return fail('craft.err.fractureNeed4');
       const m = cand[Math.floor(rnd() * cand.length)];
       m.fractured = true;
       return { ok: true, item, added, removed, rerolled: false };
@@ -367,20 +366,19 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       const todo = item.mods.filter((m) => f.from.includes(m.row.fam) && !m.fractured);
       if (!todo.length || !targets.length) return fail('craft.err.noResist');
       if (item.mods.some((m) => m.row.fam === f.to)) return fail('craft.err.sameFamily');
-      for (const m of todo) {
-        if (item.mods.some((x) => x.row.fam === f.to)) break; // the item can only have one resistance of this type
-        // Same tier as the source family; the value keeps its position within the range.
-        const from = data.mods.filter((r) => r.fam === m.row.fam && r.gen === 2).sort((a, b) => b.lvl - a.lvl);
-        const idx = Math.max(0, from.findIndex((r) => r.id === m.row.id));
-        const to = targets[Math.min(idx, targets.length - 1)];
-        const old = rangesOf(m.row.en)[0];
-        const frac = old && old[1] > old[0] ? ((m.vals[0] ?? old[0]) - old[0]) / (old[1] - old[0]) : 0.5;
-        const nr = rangesOf(to.en)[0];
-        const nm: CraftMod = { uid: newUid(), row: to, vals: nr ? [Math.round(nr[0] + frac * (nr[1] - nr[0]))] : [], src: m.src, fractured: false };
-        item.mods.splice(item.mods.indexOf(m), 1, nm);
-        removed.push(m);
-        added.push(nm);
-      }
+      // Since 1.0 a flux transforms a single random eligible modifier.
+      const m = todo[Math.floor(rnd() * todo.length)];
+      // Same tier as the source family; the value keeps its position within the range.
+      const from = data.mods.filter((r) => r.fam === m.row.fam && r.gen === 2).sort((a, b) => b.lvl - a.lvl);
+      const idx = Math.max(0, from.findIndex((r) => r.id === m.row.id));
+      const to = targets[Math.min(idx, targets.length - 1)];
+      const old = rangesOf(m.row.en)[0];
+      const frac = old && old[1] > old[0] ? ((m.vals[0] ?? old[0]) - old[0]) / (old[1] - old[0]) : 0.5;
+      const nr = rangesOf(to.en)[0];
+      const nm: CraftMod = { uid: newUid(), row: to, vals: nr ? [Math.round(nr[0] + frac * (nr[1] - nr[0]))] : [], src: m.src, fractured: false };
+      item.mods.splice(item.mods.indexOf(m), 1, nm);
+      removed.push(m);
+      added.push(nm);
       break;
     }
     case 'socket': {

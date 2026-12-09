@@ -5,7 +5,7 @@ const CLASS_ICONS: [RegExp, string][] = [
   [/helmet/i, 'helmet'],
   [/glove/i, 'glove'],
   [/boot/i, 'boot'],
-  [/buckler|shield/i, 'buckler'],
+  [/buckler|shield|targe/i, 'buckler'],
   [/foci|focus/i, 'focus'],
   [/quiver/i, 'quiver'],
   [/wand/i, 'wand'],

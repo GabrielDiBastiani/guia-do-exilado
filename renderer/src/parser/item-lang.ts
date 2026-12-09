@@ -338,7 +338,6 @@ export function translateItemText(raw: string, d: PtDicts): string {
   const lines = raw.replace(/\r/g, '').split('\n');
   const out: string[] = [];
   let section = 0;
-  let nameLines = 0;
   let rarity = '';
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -358,7 +357,6 @@ export function translateItemText(raw: string, d: PtDicts): string {
         out.push(p);
         continue;
       }
-      nameLines++;
       const known = d.uniques.get(line) ?? d.bases.get(line) ?? d.items.get(line) ?? d.names.get(line);
       if (!known && rarity === 'Magic') {
         // Magic item: the line becomes the English base, or the base search would find nothing.
@@ -409,8 +407,6 @@ export function translateItemText(raw: string, d: PtDicts): string {
     }
     out.push(translateModLine(line, d));
   }
-  void nameLines;
-  void rarity;
   return out.join('\n');
 }
 

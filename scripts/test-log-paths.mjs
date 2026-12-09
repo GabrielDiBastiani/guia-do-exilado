@@ -7,13 +7,14 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { findClientLogs, rankClientLogs } = require('../main/src/host-files/poe-paths.cjs');
+const { LogWatcher } = require('../main/src/host-files/log-watcher.cjs');
 
 let checked = 0;
 let errors = 0;
-const test = (name, fn) => {
+const test = async (name, fn) => {
   checked++;
   try {
-    fn();
+    await fn();
   } catch (err) {
     errors++;
     console.error(`FALHOU: ${name}\n  ${err.message}`);
@@ -73,7 +74,7 @@ test('ranking does not change the list it receives', () => {
   assert.deepEqual(names(list), before);
 });
 
-test('real files on disk: Client.txt is picked over LatestClient.txt in the same logs folder', () => {
+await test('real files on disk: Client.txt is picked over LatestClient.txt in the same logs folder', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-logs-'));
   try {
     const logs = path.join(root, 'logs');
@@ -85,12 +86,71 @@ test('real files on disk: Client.txt is picked over LatestClient.txt in the same
     const when = new Date();
     fs.utimesSync(client, when, when);
     fs.utimesSync(latest, when, when);
-    const found = findClientLogs([root]);
+    const found = await findClientLogs([root]);
     assert.equal(found.length, 2);
     assert.equal(found[0].file, client);
     fs.rmSync(client);
-    assert.equal(findClientLogs([root])[0].file, latest);
+    assert.equal((await findClientLogs([root]))[0].file, latest);
   } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const AREA = (id) => `2026/12/09 10:00:00 1 2 [INFO Client 3] Generating level 5 area "${id}" with seed 1`;
+
+await test('log watcher: history on start, then live lines', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-watch-'));
+  const file = path.join(root, 'Client.txt');
+  fs.writeFileSync(file, AREA('g1_1') + '\n');
+  const events = [];
+  const w = new LogWatcher((ev) => events.push(ev));
+  try {
+    w.start(file);
+    await sleep(100);
+    assert.deepEqual(events.map((e) => [e.type, e.areaId ?? e.ok, e.initial ?? null]), [['status', true, null], ['area', 'g1_1', true]]);
+    fs.appendFileSync(file, AREA('g1_2') + '\n');
+    await w.poll();
+    assert.deepEqual(events.at(-1).areaId, 'g1_2');
+    assert.equal(events.at(-1).initial, false);
+  } finally {
+    w.stop();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+await test('log watcher: a passing read error is not reported; a lasting one is, and so is the recovery', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-watch-'));
+  const file = path.join(root, 'Client.txt');
+  fs.writeFileSync(file, AREA('g1_1') + '\n');
+  const events = [];
+  const w = new LogWatcher((ev) => events.push(ev));
+  const realOpen = fs.promises.open;
+  let failing = 0;
+  fs.promises.open = (...args) => (failing-- > 0 ? Promise.reject(Object.assign(new Error('busy'), { code: 'EBUSY' })) : realOpen(...args));
+  try {
+    w.start(file);
+    await sleep(100);
+    w.stop();
+    events.length = 0;
+    w.file = file;
+    fs.appendFileSync(file, AREA('g1_2') + '\n');
+    failing = 1;
+    await w.poll();
+    await w.poll();
+    assert.ok(!events.some((e) => e.type === 'status'), 'one EBUSY must not report an error');
+    assert.equal(events.at(-1).areaId, 'g1_2');
+    events.length = 0;
+    fs.appendFileSync(file, AREA('g1_3') + '\n');
+    failing = 6;
+    for (let i = 0; i < 6; i++) await w.poll();
+    assert.deepEqual(events.map((e) => [e.type, e.ok, e.error]), [['status', false, 'EBUSY']]);
+    await w.poll();
+    assert.deepEqual(events.slice(1).map((e) => e.type), ['area', 'status']);
+    assert.equal(events.at(-1).ok, true);
+  } finally {
+    fs.promises.open = realOpen;
+    w.stop();
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

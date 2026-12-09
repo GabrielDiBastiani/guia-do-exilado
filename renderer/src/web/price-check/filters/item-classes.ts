@@ -4,6 +4,10 @@ export const CLASS_TO_CATEGORY: Record<string, string> = {
   Gloves: 'armour.gloves',
   Boots: 'armour.boots',
   Shields: 'armour.shield',
+  // 1.0 split Shields into three classes; the trade category is assumed unchanged until checked on 11/12.
+  'Tower Shields': 'armour.shield',
+  'Crest Shields': 'armour.shield',
+  Targes: 'armour.shield',
   Bucklers: 'armour.buckler',
   Foci: 'armour.focus',
   Quivers: 'armour.quiver',
@@ -44,6 +48,9 @@ const AUG_CATEGORY: Record<string, string> = {
   Quarterstaves: 'Warstaff',
   Foci: 'Focus',
   'Body Armours': 'Body Armour',
+  'Tower Shields': 'Shield',
+  'Crest Shields': 'Shield',
+  Targes: 'Shield',
 };
 export const AUG_CLASSES = new Set([
   'Helmets',
@@ -51,6 +58,9 @@ export const AUG_CLASSES = new Set([
   'Gloves',
   'Boots',
   'Shields',
+  'Tower Shields',
+  'Crest Shields',
+  'Targes',
   'Bucklers',
   'Foci',
   'Wands',
@@ -105,7 +115,7 @@ export function baseRuneSockets(itemClass: string): number {
   )
     return 2;
   if (
-    /^(Helmets|Shields|Gloves|Boots|One Hand Axes|One Hand Maces|One Hand Swords|Claws|Daggers|Foci|Spears|Flails|Wands|Bucklers|Sceptres)$/.test(
+    /^(Helmets|Shields|Tower Shields|Crest Shields|Targes|Gloves|Boots|One Hand Axes|One Hand Maces|One Hand Swords|Claws|Daggers|Foci|Spears|Flails|Wands|Bucklers|Sceptres)$/.test(
       itemClass,
     )
   )

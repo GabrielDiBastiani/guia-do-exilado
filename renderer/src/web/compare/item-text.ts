@@ -24,8 +24,8 @@ const LINE_TAG = /\s*\((implicit|rune|enchant|crafted|fractured|desecrated)\)$/i
 const VALUE_RANGE = /(\d)\(-?[\d.]+(?:--?[\d.]+)?\)/g;
 const FLAG_LINE = /^(Corrupted|Sanctified|Mirrored|Unidentified|Fractured Item|Split|Corrompido|Santificado|Espelhado|N[ãa]o Identificado|Item Fraturado|Item Rompido|Dividido)$/i;
 // Order matters: "quarterstaff" before "staff", "crossbow" before "bow".
-const WEAPON_WORDS = ['crossbow', 'bow', 'wand', 'sceptre', 'quarterstaff', 'staff', 'mace', 'axe', 'spear', 'claw', 'dagger', 'flail', 'quiver', 'focus', 'buckler', 'shield'];
-const WEAPON_ICON: Record<string, string> = { quarterstaff: 'qstaff', shield: 'buckler' };
+const WEAPON_WORDS = ['crossbow', 'bow', 'wand', 'sceptre', 'quarterstaff', 'staff', 'mace', 'axe', 'spear', 'claw', 'dagger', 'flail', 'quiver', 'focus', 'buckler', 'shield', 'targe'];
+const WEAPON_ICON: Record<string, string> = { quarterstaff: 'qstaff', shield: 'buckler', targe: 'buckler' };
 const SLOT_ICON: Record<string, string> = { Helmet: 'helmet', 'Body Armour': 'armour', Gloves: 'glove', Boots: 'boot', Amulet: 'amuletIc', Belt: 'belt' };
 
 function blocks(raw: string): string[][] {

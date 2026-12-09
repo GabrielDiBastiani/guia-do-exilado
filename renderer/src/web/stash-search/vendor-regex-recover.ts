@@ -1,6 +1,6 @@
 // Only used when rebuilding gives back exactly the same text, so a search is never "customized" into something different.
 import type { SavedVendorSel } from '../background/models';
-import { type RegexLang, VENDOR_CLASSES, VENDOR_GROUPS, atLeast, atMost, buildVendorRegex, optPattern } from './vendor-regex';
+import { LEGACY_CLASS_PATTERNS, type RegexLang, VENDOR_CLASSES, VENDOR_GROUPS, atLeast, atMost, buildVendorRegex, optPattern } from './vendor-regex';
 
 /** Longer texts are not vendor searches made by Create (the game limit is 250). */
 const MAX_TEXT = 400;
@@ -62,8 +62,12 @@ function readTerms(terms: string[], lang: RegexLang): Omit<SavedVendorSel, 'modM
   return sel;
 }
 
+// Old class patterns become the current ones, so the saved search reopens (and is saved back updated).
+const upgradeLegacy = (text: string): string =>
+  Object.entries(LEGACY_CLASS_PATTERNS).reduce((t, [from, to]) => t.replace(new RegExp(`(?<=["|])${from}(?=["|])`, 'g'), to), text);
+
 export function recoverVendorSel(text: string): SavedVendorSel | null {
-  const clean = text.trim();
+  const clean = upgradeLegacy(text.trim());
   const terms = clean.length <= MAX_TEXT ? quotedTerms(clean) : null;
   if (!terms) return null;
   for (const lang of LANGS) {

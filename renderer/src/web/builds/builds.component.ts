@@ -24,6 +24,8 @@ const CLASS_ICON: Record<string, string> = {
   Monk: 'dumbbell',
   Huntress: 'hood',
   Druid: 'drop',
+  Duelist: 'sword',
+  Shadow: 'dagger',
 };
 
 @Component({

@@ -20,20 +20,17 @@ const wavCache = new Map();
 // Two quick clicks on the same sound share one decode.
 const decoding = new Map();
 
-const hasSounds = (dir) => {
-  try {
-    return fs.existsSync(path.join(dir, 'fmod.dll')) && fs.existsSync(path.join(dir, BANK));
-  } catch {
-    return false;
-  }
-};
+const fileExists = (p) => fs.promises.access(p).then(() => true, () => false);
+const hasSounds = async (dir) => (await fileExists(path.join(dir, 'fmod.dll'))) && fileExists(path.join(dir, BANK));
 
 // The install of the log the player picked comes first (`<install>/logs/Client.txt`); then the usual install places.
-function installDir() {
-  if (installCache.dir && Date.now() - installCache.at < INSTALL_TTL_MS && hasSounds(installCache.dir)) return installCache.dir;
+async function installDir() {
+  if (installCache.dir && Date.now() - installCache.at < INSTALL_TTL_MS && (await hasSounds(installCache.dir))) return installCache.dir;
   const manual = shared.config?.log?.file;
   const picked = manual ? [path.dirname(path.dirname(manual))] : [];
-  const dir = [...picked, ...gameFolders()].find((d) => hasSounds(d)) || null;
+  const folders = [...picked, ...(await gameFolders())];
+  const found = await Promise.all(folders.map(hasSounds));
+  const dir = folders[found.indexOf(true)] || null;
   installCache = { at: Date.now(), dir };
   return dir;
 }
@@ -84,7 +81,7 @@ function decodeInWorker(dir, id) {
 async function gameSound(id) {
   if (!Number.isInteger(id) || id < 1 || id > 16) return { error: 'invalid' };
   if (wavCache.has(id)) return { mime: 'audio/wav', data: wavCache.get(id) };
-  const dir = installDir();
+  const dir = await installDir();
   if (!dir) return { error: 'no-game-sounds' };
   if (!decoding.has(id)) decoding.set(id, decodeInWorker(dir, id).finally(() => decoding.delete(id)));
   const reply = await decoding.get(id);

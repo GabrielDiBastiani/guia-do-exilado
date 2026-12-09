@@ -154,8 +154,10 @@ function startPriceCheck(locked) {
     hidePrice();
     return;
   }
+  // From our own window only the close above applies: the copy keys would go to us, not the game.
+  if (!fg.poeFocused) return;
   // If something steals the game's focus right after the window opens, focus goes back.
-  if (fg.poeFocused) priceState.gameHwnd = foregroundHandle();
+  priceState.gameHwnd = foregroundHandle();
   const accel = locked ? shared.config?.hotkeys?.priceLocked : shared.config?.hotkeys?.priceCheck;
   priceState.pending = { locked, since: now, until: now + COPY_WAIT_MS };
   // With Shift in the hotkey the game only copies once the chord is let go (same as compare).

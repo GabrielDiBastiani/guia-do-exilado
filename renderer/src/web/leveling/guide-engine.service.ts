@@ -8,6 +8,8 @@ import type { FlatStep } from '../background/models';
 
 const MANUAL_GRACE_MS = 2000;
 const SYNC_LOOKAHEAD = 8;
+// Steps removed from the guide, mapped to where a saved run should resume (1.0: Una is summoned in The Grim Tangle).
+const REMOVED_STEPS: Record<string, string> = { 'a1-10': 'a1-11' };
 
 @Injectable({ providedIn: 'root' })
 export class GuideEngine {
@@ -44,6 +46,12 @@ export class GuideEngine {
     // The current step was hidden by a filter: uses the next visible one in the original order.
     const all = this.data.allSteps();
     const pos = all.findIndex((s) => s.id === id);
+    // A step that no longer exists (guide update): resume at the start of its act, not of the campaign.
+    if (pos < 0) {
+      const act = Number(/^a(\d+)-/.exec(id)?.[1]);
+      const first = steps.findIndex((s) => s.act === act);
+      return Math.max(0, first);
+    }
     const visible = new Set(steps.map((s) => s.id));
     for (let k = pos + 1; k < all.length; k++) {
       if (visible.has(all[k].id)) return steps.findIndex((s) => s.id === all[k].id);
@@ -66,7 +74,8 @@ export class GuideEngine {
   }
 
   init(): void {
-    this.currentId.set(this.state.get().guide.stepId);
+    const saved = this.state.get().guide.stepId;
+    this.currentId.set((saved && REMOVED_STEPS[saved]) || saved);
     this.ended.set(!!this.state.get().guide.finished);
     this.log.area$.subscribe((ev) => this.onArea(ev.areaId, ev.initial));
     this.log.login$.subscribe(() => {

@@ -21,6 +21,13 @@ export interface VendorGroup {
 
 const o = (id: string, en: string, pt: string, pattern: string, ptPattern?: string): VendorOption => ({ id, en, pt, pattern, ptPattern });
 
+// Patterns used before the shield split, so saved searches can still be read back.
+export const LEGACY_CLASS_PATTERNS: Record<string, string> = { 's: cr': 's: cro', 's: ta': 's: tal' };
+
+// Bases de itens keeps one shield file (regex/shields.json, split by attribute), so its class matches every shield class.
+export const ANY_SHIELD: VendorOption = { id: 'shields', en: 'Shields', pt: 'Escudos', pattern: 's: (sh|tow|cre|targ)', ptPattern: 'm: esc' };
+export const SPLIT_SHIELD_IDS = ['tower', 'crest', 'targes'];
+
 export const optPattern = (x: VendorOption, lang: RegexLang): string => (lang === 'pt' ? (x.ptPattern ?? x.pattern) : x.pattern);
 
 export const MOVE_SPEED_NAME = { en: 'Movement Speed', pt: 'Velocidade de movimento' };
@@ -43,7 +50,11 @@ export const VENDOR_CLASSES: VendorGroup[] = [
     en: 'Off-hand',
     pt: 'Mão secundária',
     options: [
-      o('shields', 'Shields', 'Escudos', 's: sh', 'm: esc'),
+      // 1.0 split Shields into three classes; their Portuguese names are unknown until 11/12, so pt keeps 'm: esc'.
+      o('tower', 'Tower Shields', 'Tower Shields', 's: tow', 'm: esc'),
+      o('crest', 'Crest Shields', 'Crest Shields', 's: cre', 'm: esc'),
+      o('targes', 'Targes', 'Targes', 's: targ', 'm: esc'),
+      o('shields', 'Shields (before 1.0)', 'Escudos (antes da 1.0)', 's: sh', 'm: esc'),
       o('bucklers', 'Bucklers', 'Broquéis', 's: bu', 'm: br'),
       o('foci', 'Foci', 'Focos', 's: fo', 'm: fo'),
       o('quivers', 'Quivers', 'Aljavas', 's: qui', 'm: al'),
@@ -71,13 +82,13 @@ export const VENDOR_CLASSES: VendorGroup[] = [
     pt: 'Armas de duas mãos',
     options: [
       o('bows', 'Bows', 'Arcos', 's: bow', 'm: arc'),
-      o('crossbows', 'Crossbows', 'Bestas', 's: cr', 'm: be'),
+      o('crossbows', 'Crossbows', 'Bestas', 's: cro', 'm: be'),
       o('staves', 'Staves', 'Cajados', 's: stav', 'm: ca'),
       o('qstaves', 'Quarterstaves', 'Bastões', 's: qua', 'm: ba'),
       o('swords2', 'Two Hand Swords', 'Espadas de Duas Mãos', 's: two hand sw', 'm: espadas de d'),
       o('axes2', 'Two Hand Axes', 'Machados de Duas Mãos', 's: two hand ax', 'm: machados de d'),
       o('maces2', 'Two Hand Maces', 'Maças de Duas Mãos', 's: two hand m', 'm: ma.as de d'),
-      o('talismans', 'Talismans', 'Talismãs', 's: ta', 'm: tal'),
+      o('talismans', 'Talismans', 'Talismãs', 's: tal', 'm: tal'),
       o('traps', 'Traps', 'Armadilhas', 's: tra', 'm: arm'),
     ],
   },
@@ -203,7 +214,7 @@ export const VENDOR_GROUPS: VendorGroup[] = [
 ];
 
 const ARM = ['helmets', 'body', 'gloves', 'boots'];
-const SH = ['shields', 'bucklers'];
+const SH = ['shields', 'tower', 'crest', 'targes', 'bucklers'];
 const JEW = ['amulets', 'rings', 'belts'];
 const SPELLW = ['wands', 'sceptres', 'staves'];
 const MELEEW = ['swords1', 'axes1', 'maces1', 'spears', 'claws', 'daggers', 'flails', 'qstaves', 'swords2', 'axes2', 'maces2', 'talismans'];
@@ -298,7 +309,7 @@ export function buildVendorRegex(sel: VendorSelection): { terms: string[]; text:
   const pt = lang === 'pt';
   const terms: string[] = [];
   const cls = VENDOR_CLASSES.flatMap((g) => g.options).filter((c) => sel.classes.has(c.id));
-  if (cls.length) terms.push(cls.map((c) => optPattern(c, lang)).join('|'));
+  if (cls.length) terms.push([...new Set(cls.map((c) => optPattern(c, lang)))].join('|'));
 
   const modPieces: string[] = [];
   for (const g of VENDOR_GROUPS) {

@@ -242,3 +242,36 @@ console.log('ok (runas presas)');
   assert.ok(!E.addManual({ ...fresh(), corrupted: true }, pa, rnd).ok, 'corrompido recusa');
   console.log('ok (escolher da lista)');
 }
+
+{
+  // 1.0: Fracturing Orb needs 4 fracturable modifiers; desecrated ones never count and are never fractured.
+  const pick = (fam) => data.mods.find((x) => x.fam === fam);
+  const fams = [...new Set(data.mods.filter((x) => x.w > 0).map((x) => x.fam))];
+  const mkb = (r, src = 'explicit') => ({ uid: Math.random(), row: r, vals: [], src, fractured: false });
+  const rare = (mods) => ({ ...fresh(), rarity: 'rare', mods });
+  const three = fams.slice(0, 3).map((x) => mkb(pick(x)));
+  const desec = mkb(pick(fams[3]), 'desecrated');
+  assert.equal(E.apply(rare([...three, desec]), data, cur('fracture'), [], rnd).key, 'craft.err.fractureNeed4', '3 normais + 1 desecrated não fratura');
+  const four = [...fams.slice(0, 4).map((x) => mkb(pick(x))), mkb(pick(fams[4]), 'desecrated')];
+  for (let i = 0; i < 30; i++) {
+    const fr = E.apply(rare(four), data, cur('fracture'), [], rnd);
+    assert.ok(fr.ok, '4 normais fratura');
+    assert.notEqual(fr.item.mods.find((m) => m.fractured).src, 'desecrated', 'desecrated nunca fratura');
+  }
+}
+{
+  // 1.0: a flux converts one random eligible modifier, so either resistance can be the one that changes.
+  const ring = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft/Rings.json'), 'utf8'));
+  const rw = (fam) => ring.mods.filter((m) => m.fam === fam && m.gen === 2).sort((a, b) => b.lvl - a.lvl)[0];
+  const mk = (r, v) => ({ uid: Math.random(), row: r, vals: [v], src: 'explicit', fractured: false });
+  const fire = E.FLUXES.find((x) => x.id === 'flux:fire');
+  const left = new Set();
+  for (let i = 0; i < 40; i++) {
+    const it1 = { slug: 'Rings', base: ring.bases[0], ilvl: 82, rarity: 'rare', mods: [mk(rw('ColdResistance'), 40), mk(rw('LightningResistance'), 38)], sockets: 0, socketed: [] };
+    const fx = E.apply(it1, ring, fire, [], rnd);
+    assert.ok(fx.ok && fx.removed.length === 1 && fx.added.length === 1, 'flux muda um modificador só');
+    left.add(fx.item.mods.find((m) => m.row.fam !== 'FireResistance').row.fam);
+  }
+  assert.equal(left.size, 2, 'flux sorteia qual resistência muda');
+  console.log('ok (regras da 1.0: fratura e flux)');
+}

@@ -23,7 +23,7 @@ export interface MapModHit {
 export interface MapInfo {
   name: string;
   tier?: number;
-  summary: { label: string; value: string; prop: string; ok?: boolean }[];
+  summary: { value: string; prop: string; ok?: boolean }[];
   mods: MapModHit[];
   unknown: string[];
   corrupted: boolean;
@@ -31,16 +31,16 @@ export interface MapInfo {
   danger: number;
 }
 
-const SUMMARY: Record<string, string> = {
-  'Item Quantity': 'quantidade',
-  'Item Rarity': 'raridade',
-  'Monster Pack Size': 'pack size',
-  'Pack Size': 'pack size',
-  'Monster Rarity': 'monstros raros',
-  'Monster Effectiveness': 'força dos monstros',
-  'Waystone Drop Chance': 'waystones',
-  'Revives Available': 'revives',
-};
+const SUMMARY = new Set([
+  'Item Quantity',
+  'Item Rarity',
+  'Monster Pack Size',
+  'Pack Size',
+  'Monster Rarity',
+  'Monster Effectiveness',
+  'Waystone Drop Chance',
+  'Revives Available',
+]);
 
 function normalizeModLine(line: string): string {
   return line
@@ -75,7 +75,7 @@ export function parseMap(
   const info: MapInfo = {
     name: item.name,
     tier: tierProp ? parseInt(tierProp.value, 10) : tierMatch ? Number(tierMatch[1]) : undefined,
-    summary: item.properties.filter((p) => SUMMARY[p.label]).map((p) => ({ label: SUMMARY[p.label], value: p.value, prop: p.label })),
+    summary: item.properties.filter((p) => SUMMARY.has(p.label)).map((p) => ({ value: p.value, prop: p.label })),
     mods: [],
     unknown: [],
     corrupted: item.corrupted,
