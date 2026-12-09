@@ -285,6 +285,7 @@ function browserFallback(): ExiladoBridge {
       view: async () => ({ error: 'no-game-folder' as const }),
       edit: async () => ({ error: 'no-game-folder' as const }),
       undo: async () => ({ error: 'no-game-folder' as const }),
+      resetLook: async () => ({ error: 'no-game-folder' as const }),
       reset: async () => ({ error: 'no-game-folder' as const }),
       apply: async () => ({ error: 'no-game-folder' as const }),
       fetchUpdate: async () => ({ error: 'no-game-folder' as const }),

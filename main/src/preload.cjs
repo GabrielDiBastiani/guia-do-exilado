@@ -213,6 +213,7 @@ contextBridge.exposeInMainWorld('exilado', {
     view: () => ipcRenderer.invoke('lootfilter:view'),
     edit: (intent) => ipcRenderer.invoke('lootfilter:edit', intent),
     undo: (index) => ipcRenderer.invoke('lootfilter:undo', index),
+    resetLook: (target) => ipcRenderer.invoke('lootfilter:reset-look', target),
     reset: (categories) => ipcRenderer.invoke('lootfilter:reset', categories),
     apply: () => ipcRenderer.invoke('lootfilter:apply'),
     fetchUpdate: () => ipcRenderer.invoke('lootfilter:fetch-update'),

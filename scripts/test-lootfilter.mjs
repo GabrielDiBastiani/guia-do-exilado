@@ -399,8 +399,16 @@ test('view groups tiers by category with their look', () => {
 });
 
 test('online filter header', () => {
-  assert.deepEqual(readHeader(SAMPLE), { name: 'Sample Filter', realm: 'poe2', version: '0.1' });
-  assert.deepEqual(readHeader('Show\n\tSetFontSize 30\n'), { name: '', realm: '', version: '' });
+  assert.deepEqual(readHeader(SAMPLE), { name: 'Sample Filter', realm: 'poe2', version: '0.1', strictness: '', style: '' });
+  assert.deepEqual(readHeader('Show\n\tSetFontSize 30\n'), { name: '', realm: '', version: '', strictness: '', style: '' });
+});
+
+test('the strictness and style chosen on FilterBlade are read from the header', () => {
+  const text = ['#Online Item Filter', '#name:Mine', '#realm:poe2', '#===', '# TYPE:     2-SEMI-STRICT\r', '# STYLE:    COBALT', '# TYPE: 9-FAKE', 'Show'].join('\n');
+  const h = readHeader(text);
+  assert.equal(h.strictness, '2-SEMI-STRICT');
+  assert.equal(h.style, 'COBALT');
+  assert.equal(readHeader('# TYPE: <script>\n').strictness, '');
 });
 
 test('only PoE2 online filters are listed', () => {
@@ -502,6 +510,218 @@ test('repeated Applies with the same text keep the older backups', () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const { mergeIntents, withoutLook } = require('../main/src/lootfilter/filter-changes.cjs');
+const look = await import('../renderer/src/web/lootfilter/lootfilter-look.ts');
+
+const T1 = { type: 'currency', tier: 't1' };
+const T3 = { type: 'currency', tier: 't3' };
+const action = (target, name, values) => intent({ type: 'set-action', target, action: name, values });
+const tierOf = (filter, target) =>
+  buildView(filter)
+    .categories.find((c) => c.id === target.type)
+    .tiers.find((t) => t.tier === target.tier);
+
+test('no icon and no beam are written as switched off, and the view shows none', () => {
+  const { filter, unresolved } = applyIntents(sample(), [action(T1, 'MinimapIcon', ['-1']), action(T1, 'PlayEffect', ['None'])]);
+  assert.deepEqual(unresolved, []);
+  assert.match(blockText(filter, 'currency', 't1'), /\tPlayEffect None\n\tMinimapIcon -1$/);
+  assert.equal(tierOf(filter, T1).style.minimap, undefined);
+  assert.equal(tierOf(filter, T1).style.effect, undefined);
+  for (const values of [['-2'], ['0'], ['-1', 'Red', 'Star']])
+    assert.equal(validateIntent({ type: 'set-action', target: T1, action: 'MinimapIcon', values }), null, values.join(' '));
+});
+
+test('several changes at once replace the older ones of the same setting', () => {
+  const first = mergeIntents(sample(), [], [action(T3, 'SetFontSize', ['20'])]);
+  const next = mergeIntents(sample(), first, [action(T3, 'SetFontSize', ['44']), action(T3, 'PlayEffect', ['Blue'])]);
+  assert.deepEqual(
+    next.map((i) => [i.action, i.values.join(' ')]),
+    [['SetFontSize', '44'], ['PlayEffect', 'Blue']],
+  );
+});
+
+test('going back to what the online filter has drops the change', () => {
+  const changed = mergeIntents(sample(), [], [action(T3, 'SetFontSize', ['20']), action(T3, 'PlayEffect', ['Blue'])]);
+  const back = mergeIntents(sample(), changed, [action(T3, 'SetFontSize', ['38']), action(T3, 'PlayEffect', [])]);
+  assert.deepEqual(back, []);
+});
+
+test('back to the original look keeps the items the player moved and the other tiers', () => {
+  const list = [
+    intent({ type: 'add-base', target: T3, base: 'Vaal Orb' }),
+    action(T3, 'SetFontSize', ['20']),
+    intent({ type: 'set-sound', target: T3, sound: { kind: 'game', id: 1, volume: 300 } }),
+    intent({ type: 'set-visibility', target: T3, visibility: 'Hide' }),
+    action(T1, 'SetFontSize', ['30']),
+  ];
+  assert.deepEqual(
+    withoutLook(list, T3).map((i) => `${i.type}|${i.target.tier}`),
+    ['add-base|t3', 'set-visibility|t3', 'set-action|t1'],
+  );
+});
+
+test('colors turn into hex and opacity and back', () => {
+  assert.equal(look.toHex([255, 128, 0, 100]), '#ff8000');
+  assert.equal(look.toPercent([255, 128, 0, 100]), 39);
+  assert.equal(look.toPercent([1, 2, 3]), 100);
+  assert.equal(look.alphaOf(100), 255);
+  assert.equal(look.alphaOf(0), 0);
+  // A new color keeps the exact opacity the filter had, so choosing the old color again undoes the change.
+  assert.deepEqual(look.colorValues('#ff8000', 180), ['255', '128', '0', '180']);
+});
+
+test('pasting a look sends only what differs and gives the same result', () => {
+  const source = tierOf(sample(), T1).style;
+  const target = tierOf(sample(), T3);
+  const intents = look.pasteIntents(source, target);
+  assert.ok(intents.every((i) => validateIntent(i)), JSON.stringify(intents));
+  const { filter, unresolved } = applyIntents(sample(), intents);
+  assert.deepEqual(unresolved, []);
+  assert.deepEqual(tierOf(filter, T3).style, source);
+  assert.deepEqual(look.pasteIntents(source, tierOf(filter, T3)), []);
+});
+
+test('pasting a plain look switches the icon, beam, colors and sound off', () => {
+  const source = tierOf(sample(), T3).style;
+  const { filter } = applyIntents(sample(), look.pasteIntents(source, tierOf(sample(), T1)));
+  assert.deepEqual(tierOf(filter, T1).style, source);
+  assert.match(blockText(filter, 'currency', 't1'), /MinimapIcon -1/);
+  assert.match(blockText(filter, 'currency', 't1'), /PlayEffect None/);
+});
+
+test('an optional custom sound stays optional when its volume changes or it is pasted', () => {
+  const text = ['Show # $type->currency $tier->t1', '\tCustomAlertSoundOptional "meu.mp3" 100', '', 'Show # $type->currency $tier->t3', '\tSetFontSize 30', ''].join('\n');
+  const base = parseFilter(text);
+  const source = tierOf(base, T1).style;
+  assert.deepEqual(source.customSound, { file: 'meu.mp3', volume: 100, optional: true });
+  const louder = applyIntents(base, [intent({ type: 'set-sound', target: T1, sound: { ...look.soundOf(source), volume: 300 } })]);
+  assert.match(blockText(louder.filter, 'currency', 't1'), /	CustomAlertSoundOptional "meu.mp3" 300/);
+  const pasted = applyIntents(base, look.pasteIntents(source, tierOf(base, T3)).map(intent));
+  assert.match(blockText(pasted.filter, 'currency', 't3'), /	CustomAlertSoundOptional "meu.mp3" 100/);
+});
+
+test('a sound the app cannot write does not stop the rest of the look from being pasted', () => {
+  for (const sound of [{ sound: { id: NaN, volume: 300 } }, { sound: { id: 21, volume: 300 } }, { customSound: { file: 'sub/x.mp3', volume: 300 } }]) {
+    const intents = look.pasteIntents({ fontSize: 40, ...sound }, tierOf(sample(), T1));
+    assert.ok(intents.every((i) => validateIntent(i)), JSON.stringify(sound));
+    assert.ok(!intents.some((i) => i.type === 'set-sound'), JSON.stringify(sound));
+    assert.ok(intents.some((i) => i.action === 'SetFontSize'));
+  }
+});
+
+// Rules that come earlier in the file take the item before the tier does (campaign, stacks).
+const EARLIER = [
+  'Show # $type->currency->leveling $tier->rare',
+  '\tClass == "Stackable Currency"',
+  '\tBaseType == "Regal Orb" "Chaos Orb"',
+  '\tAreaLevel <= 64',
+  '\tPlayAlertSound 2 300',
+  '',
+  'Hide # $type->currency->stacks $tier->big',
+  '\tStackSize >= 5',
+  '\tBaseType "Regal"',
+  '',
+  'Show # $type->currency->quality $tier->only',
+  '\tRarity Magic',
+  '\tBaseType == "Regal Orb"',
+  '\tAreaLevel <= 64',
+  '',
+  'Show # $type->decorators->x $tier->keeps',
+  '\tBaseType == "Regal Orb"',
+  '\tAreaLevel <= 64',
+  '\tContinue',
+  '',
+  '#Show # $type->currency->leveling $tier->off',
+  '#\tBaseType == "Regal Orb"',
+  '#\tAreaLevel <= 64',
+  '',
+  'Show # $type->currency $tier->c',
+  '\tClass == "Stackable Currency"',
+  '\tBaseType == "Regal Orb" "Vaal Orb"',
+  '',
+  'Show # $type->currency $tier->late',
+  '\tBaseType == "Regal Orb"',
+  '\tAreaLevel >= 65',
+  '',
+  'Show # $type->other $tier->t1',
+  '\tClass == "Gems"',
+  '\tBaseType == "Regal Orb"',
+  '',
+].join('\n');
+
+const overridesOf = (type, tier) =>
+  buildView(parseFilter(EARLIER))
+    .categories.flatMap((c) => c.tiers)
+    .find((t) => t.type === type && t.tier === tier).overrides ?? [];
+
+test('a tier lists the earlier rules that take its items', () => {
+  assert.deepEqual(overridesOf('currency', 'c'), [
+    { type: 'currency->leveling', tier: 'rare', visibility: 'Show', bases: ['Regal Orb'], when: [{ key: 'AreaLevel', op: '<=', value: 64 }] },
+    { type: 'currency->stacks', tier: 'big', visibility: 'Hide', bases: ['Regal Orb'], when: [{ key: 'StackSize', op: '>=', value: 5 }] },
+  ]);
+});
+
+test('rules that cannot meet the tier are not listed', () => {
+  // The campaign rule never meets an endgame tier; another item class never meets a currency rule.
+  assert.deepEqual(overridesOf('currency', 'late').map((o) => o.tier), ['big']);
+  assert.deepEqual(overridesOf('other', 't1').map((o) => o.tier), ['big', 'late']);
+  assert.deepEqual(overridesOf('currency->leveling', 'rare'), []);
+});
+
+test('tiers of the same kind are a ladder the player already sees side by side', () => {
+  const ladder = `Show # $type->gold $tier->big
+	StackSize >= 500
+	BaseType == "Gold"
+
+Show # $type->gold $tier->any
+	BaseType == "Gold"
+`;
+  assert.equal(tierOf(parseFilter(ladder), { type: 'gold', tier: 'any' }).overrides, undefined);
+});
+
+test('a rule the game never reaches is not reported', () => {
+  const text = `Show # $type->currency->leveling $tier->first
+	BaseType == "Scroll of Wisdom"
+	AreaLevel <= 17
+
+Show # $type->currency->leveling $tier->never
+	BaseType == "Scroll of Wisdom"
+	AreaLevel < 14
+
+Show # $type->currency->always $tier->all
+	BaseType == "Chaos Orb"
+
+Show # $type->currency->leveling $tier->shadowed
+	BaseType == "Chaos Orb"
+	AreaLevel <= 64
+
+Show # $type->currency $tier->low
+	BaseType == "Scroll of Wisdom" "Chaos Orb"
+`;
+  const low = buildView(parseFilter(text))
+    .categories.flatMap((c) => c.tiers)
+    .find((t) => t.tier === 'low');
+  assert.deepEqual(low.overrides.map((o) => o.tier), ['first']);
+});
+
+test('items a tier excludes (`!=`) are not reported as taken earlier', () => {
+  const text = `Show # $type->currency->leveling $tier->rare
+	BaseType == "Regal Orb"
+	AreaLevel <= 64
+
+Show # $type->currency $tier->rest
+	BaseType != "Regal Orb"
+	Class == "Stackable Currency"
+`;
+  assert.equal(tierOf(parseFilter(text), { type: 'currency', tier: 'rest' }).overrides, undefined);
+});
+
+test('the file text given to the merge counts the same as serializing the base', () => {
+  const base = sample();
+  const incoming = [action(T3, 'SetFontSize', ['20']), action(T3, 'SetFontSize', ['38'])];
+  assert.deepEqual(mergeIntents(base, [], incoming, SAMPLE), mergeIntents(base, [], incoming));
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `Filtro de itens: ${checked} testes ok.`);

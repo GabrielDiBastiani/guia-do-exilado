@@ -564,7 +564,7 @@ export type LootfilterIntent =
   | { type: 'set-sound'; target: LootfilterTarget; sound: LootfilterSound | null };
 
 /** `game`: the game's own alert sounds (1 to 16); `custom`: a sound file next to the filter. Volume 0 to 300. */
-export type LootfilterSound = { kind: 'game'; id: number; volume: number } | { kind: 'custom'; file: string; volume: number };
+export type LootfilterSound = { kind: 'game'; id: number; volume: number } | { kind: 'custom'; file: string; volume: number; optional?: boolean };
 
 export type LootfilterSoundPick = { kind: 'game'; id: number } | { kind: 'custom'; file: string };
 
@@ -586,12 +586,22 @@ export interface LootfilterStyle {
   background?: number[];
   fontSize?: number;
   sound?: { id: number; volume: number | null };
-  customSound?: { file: string; volume: number | null };
+  customSound?: { file: string; volume: number | null; optional?: boolean };
   effect?: { color: string; temp: boolean };
   minimap?: { size: number; color: string; shape: string };
 }
 
+/** An earlier rule that takes some items of a tier in a situation (campaign area, stack). */
+export interface LootfilterOverride {
+  type: string;
+  tier: string;
+  visibility: 'Show' | 'Hide' | 'Minimal';
+  bases: string[];
+  when: { key: string; op: string; value: number }[];
+}
+
 export interface LootfilterTier {
+  overrides?: LootfilterOverride[];
   type: string;
   tier: string;
   visibility: 'Show' | 'Hide' | 'Minimal';
@@ -609,6 +619,9 @@ export interface LootfilterTier {
 export interface LootfilterView {
   name: string;
   version: string;
+  // As NeverSink writes them in the file header (`2-SEMI-STRICT`, `DEFAULT`); empty when absent.
+  strictness: string;
+  style: string;
   categories: { id: string; tiers: LootfilterTier[] }[];
   untagged: number;
   intents: LootfilterIntent[];
@@ -622,7 +635,8 @@ export interface ExiladoLootfilterApi {
   pickFolder(): Promise<LootfilterReply<LootfilterStatus>>;
   select(file: string): Promise<LootfilterReply<LootfilterStatus>>;
   view(): Promise<LootfilterReply<LootfilterView>>;
-  edit(intent: LootfilterIntent): Promise<LootfilterReply<LootfilterView>>;
+  edit(intent: LootfilterIntent | LootfilterIntent[]): Promise<LootfilterReply<LootfilterView>>;
+  resetLook(target: LootfilterTarget): Promise<LootfilterReply<LootfilterView>>;
   undo(index: number): Promise<LootfilterReply<LootfilterView>>;
   reset(types?: string[]): Promise<LootfilterReply<LootfilterView>>;
   apply(): Promise<LootfilterReply<{ written: boolean; sent: boolean; unresolved: number; command: string }>>;

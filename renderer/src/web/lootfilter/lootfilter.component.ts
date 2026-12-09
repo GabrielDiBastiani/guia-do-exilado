@@ -11,6 +11,20 @@ import { FilterGroup } from './lootfilter-groups';
 import { LootfilterHelpComponent } from './lootfilter-help.component';
 import { CHANGES, HELP, LootfilterState } from './lootfilter.state';
 
+const titleCase = (code: string): string =>
+  code
+    .toLowerCase()
+    .split('-')
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(' ');
+
+// Written as FilterBlade shows them, in both languages, so the player finds the same name there.
+const strictnessName = (code: string): string => {
+  const plain = code.replace(/^\d+-/, '');
+  return plain === 'SEMI-STRICT' ? 'Semi-Strict' : titleCase(plain);
+};
+
 @Component({
   selector: 'app-lootfilter',
   imports: [TPipe, IconComponent, PageHeadComponent, SelectComponent, SideNavComponent, LootfilterTiersComponent, LootfilterSearchComponent, LootfilterChangesComponent, LootfilterHelpComponent],
@@ -55,6 +69,16 @@ export class LootfilterComponent implements OnInit {
     if (!at) return this.i18n.t('lf.neverApplied');
     const time = new Date(at).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
     return this.i18n.t('lf.appliedAt', { time });
+  });
+
+  // Read from the filter header; changing them stays on FilterBlade.
+  protected readonly picks = computed(() => {
+    const v = this.state.view();
+    if (!v) return [];
+    const out: string[] = [];
+    if (v.strictness) out.push(this.i18n.t('lf.strictness', { name: strictnessName(v.strictness) }));
+    if (v.style) out.push(this.i18n.t('lf.style', { name: v.style === 'DEFAULT' ? this.i18n.t('lf.styleDefault') : titleCase(v.style) }));
+    return out;
   });
 
   ngOnInit(): void {

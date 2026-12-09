@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, inject, input, signal } from '@angular/core';
 import type { LootfilterTier } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { FilterGroup } from './lootfilter-groups';
 import { GAME_COLORS, MINIMAP_SHAPES, classIcon, lookOf, sizeClass, tierId, tierName } from './lootfilter-text';
-import { LootfilterSoundComponent } from './lootfilter-sound.component';
+import { LootfilterLookComponent } from './lootfilter-look.component';
+import { LootfilterOverridesComponent } from './lootfilter-overrides.component';
 import { LootfilterState } from './lootfilter.state';
 
 const PEEK = 4;
@@ -23,7 +24,7 @@ interface ItemMenu {
 
 @Component({
   selector: 'app-lootfilter-tiers',
-  imports: [TPipe, IconComponent, LootfilterSoundComponent],
+  imports: [TPipe, IconComponent, LootfilterLookComponent, LootfilterOverridesComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './lootfilter-tiers.component.html',
   styleUrls: ['./shared.scss', './lootfilter-tiers.component.scss'],
@@ -51,6 +52,17 @@ export class LootfilterTiersComponent {
   protected readonly fallbackIcon = (t: LootfilterTier) => classIcon(t.classes);
   protected readonly peek = (t: LootfilterTier) => t.bases.slice(0, PEEK);
   protected readonly more = (t: LootfilterTier) => Math.max(0, t.bases.length - PEEK);
+
+  constructor() {
+    afterRenderEffect(() => {
+      const id = this.state.reveal();
+      if (!id || !this.group().tiers.some((t) => tierId(t) === id)) return;
+      this.state.reveal.set('');
+      this.opened.update((open) => new Set([...open, id]));
+      // After the tier is drawn open.
+      setTimeout(() => this.host.nativeElement.querySelector(`[data-tier="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start' }));
+    });
+  }
 
   protected listId(t: LootfilterTier): string {
     return 'lf-add-' + this.group().tiers.indexOf(t);

@@ -8,6 +8,7 @@
   @for (t of s.tiers; track tierId(t)) {
     <section
       class="tier"
+      [attr.data-tier]="tierId(t)"
       [class.open]="isOpen(t)"
       [class.off]="!t.enabled"
       [class.is-hidden]="t.visibility === 'Hide'"
@@ -126,8 +127,12 @@
             </div>
           }
 
+          @if (t.enabled && t.overrides) {
+            <app-lootfilter-overrides [tier]="t" />
+          }
+
           @if (t.editable && t.enabled) {
-            <app-lootfilter-sound [tier]="t" />
+            <app-lootfilter-look [tier]="t" />
           }
 
           @if (t.thresholds.length) {

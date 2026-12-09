@@ -45,6 +45,35 @@ export function tierName(type: string, tier: string): string {
   return sub ? `${sub} › ${tier}` : tier;
 }
 
+function lookChangeKey(action: string, values: string[]): string {
+  switch (action) {
+    case 'SetTextColor':
+      return 'lf.chg.textColor';
+    case 'SetBorderColor':
+      return 'lf.chg.borderColor';
+    case 'SetBackgroundColor':
+      return 'lf.chg.backgroundColor';
+    case 'SetFontSize':
+      return values.length ? 'lf.chg.fontSize' : 'lf.chg.look';
+    case 'PlayEffect':
+      return !values.length || values[0] === 'None' ? 'lf.chg.beamOff' : 'lf.chg.beam';
+    case 'MinimapIcon':
+      return !values.length || values[0] === '-1' ? 'lf.chg.iconOff' : 'lf.chg.icon';
+    default:
+      return 'lf.chg.look';
+  }
+}
+
+// A condition of an earlier rule, as a sentence key. The campaign ends at area level 64.
+export function situationOf(w: { key: string; op: string; value: number }): { key: string; n: number } {
+  const upTo = w.op === '<=' || w.op === '<';
+  const from = w.op === '>=' || w.op === '>';
+  const n = w.op === '<' ? w.value - 1 : w.op === '>' ? w.value + 1 : w.value;
+  const side = upTo ? 'UpTo' : from ? 'From' : 'Exact';
+  if (w.key === 'StackSize') return { key: 'lf.ov.stack' + side, n };
+  return { key: upTo && n === 64 ? 'lf.ov.campaign' : 'lf.ov.area' + side, n };
+}
+
 export function describeIntent(i: LootfilterIntent): { key: string; params: Record<string, string> } {
   switch (i.type) {
     case 'set-visibility':
@@ -60,7 +89,7 @@ export function describeIntent(i: LootfilterIntent): { key: string; params: Reco
     case 'set-threshold':
       return { key: 'lf.chg.threshold', params: { cond: i.condition, op: i.operator, value: String(i.value) } };
     case 'set-action':
-      return { key: 'lf.chg.look', params: {} };
+      return { key: lookChangeKey(i.action, i.values), params: { value: i.values[0] ?? '' } };
     case 'set-sound':
       if (!i.sound) return { key: 'lf.chg.soundOff', params: {} };
       return i.sound.kind === 'game'

@@ -9,6 +9,7 @@ import {
   type LootfilterSound,
   type LootfilterSoundPick,
   type LootfilterStatus,
+  type LootfilterStyle,
   type LootfilterTier,
   type LootfilterView,
 } from '../background/bridge';
@@ -30,6 +31,15 @@ const SOUNDS_GAP_MS = 2000;
 // The game's 300 is loud; the preview stays below the app's other sounds.
 const PREVIEW_GAIN = 0.6;
 const VOLUME_MAX = 300;
+
+interface LookSlot {
+  key: string;
+  intents: LootfilterIntent[];
+  saved: Promise<boolean>;
+}
+
+const lookKey = (intents: LootfilterIntent[]): string =>
+  intents.map((i) => `${i.type}|${i.target.type}|${i.target.tier}|${i.type === 'set-action' ? i.action : ''}`).join(';');
 
 export interface BaseHit {
   base: string;
@@ -58,6 +68,7 @@ export class LootfilterState {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   readonly sounds = signal<{ game: boolean; custom: string[] }>({ game: false, custom: [] });
   private soundsAt = 0;
+  private lookQueue: Promise<unknown> = Promise.resolve();
   private readonly soundUrls = new Map<string, Promise<string>>();
   private previewSeq = 0;
   private playing: HTMLAudioElement | null = null;
@@ -114,6 +125,20 @@ export class LootfilterState {
 
   readonly unresolved = computed(() => new Map((this.view()?.unresolved ?? []).map((u) => [u.index, u.reason])));
 
+  findTier(type: string, tier: string): LootfilterTier | null {
+    return this.byType().get(type)?.find((t) => t.tier === tier) ?? null;
+  }
+
+  // Set to have the list open and scroll to a tier.
+  readonly reveal = signal('');
+
+  revealTier(tier: LootfilterTier): void {
+    const group = this.groups().find((g) => g.tiers.some((t) => tierId(t) === tierId(tier)));
+    if (!group) return;
+    this.open.set(group.id);
+    this.reveal.set(tierId(tier));
+  }
+
   tierLabel(type: string, tier: string): string {
     return `${this.i18n.t(groupLabelKey(type))} › ${tierName(type, tier)}`;
   }
@@ -147,11 +172,50 @@ export class LootfilterState {
     return this.edit({ type: 'remove-base', target: { type: tier.type, tier: tier.tier }, base });
   }
 
-  // True when the filter took the change (busy or refused: false).
-  async setSound(tier: LootfilterTier, sound: LootfilterSound | null): Promise<boolean> {
-    if (this.busy()) return false;
-    await this.edit({ type: 'set-sound', target: { type: tier.type, tier: tier.tier }, sound });
-    return !this.error();
+  setSound(tier: LootfilterTier, sound: LootfilterSound | null): Promise<boolean> {
+    return this.setLook([{ type: 'set-sound', target: { type: tier.type, tier: tier.tier }, sound }]);
+  }
+
+  // Queued so a control released while the previous one saves is not lost; true when the filter took the change.
+  setLook(intents: LootfilterIntent[]): Promise<boolean> {
+    const key = lookKey(intents);
+    // Arrow keys on a slider fire once per step: a waiting save of the same setting just takes the newer value.
+    const waiting = this.waitingLook;
+    if (waiting && waiting.key === key) {
+      waiting.intents = intents;
+      return waiting.saved;
+    }
+    const slot: LookSlot = { key, intents, saved: Promise.resolve(false) };
+    slot.saved = this.lookQueue.then(async () => {
+      if (this.waitingLook === slot) this.waitingLook = null;
+      if (!slot.intents.length || this.busy()) return false;
+      this.savingLook.set(true);
+      try {
+        await this.change(() => this.api.edit(slot.intents));
+      } finally {
+        this.savingLook.set(false);
+      }
+      return !this.error();
+    });
+    this.waitingLook = slot;
+    this.lookQueue = slot.saved.catch(() => false);
+    return slot.saved;
+  }
+  private waitingLook: LookSlot | null = null;
+
+  // The appearance controls stay usable while one of their own changes is saving (the next one queues).
+  readonly savingLook = signal(false);
+
+  // Kept only inside the app, not in the Windows clipboard.
+  readonly lookClipboard = signal<LootfilterStyle | null>(null);
+
+  copyLook(tier: LootfilterTier): void {
+    this.lookClipboard.set(tier.style);
+    this.say(this.i18n.t('lf.look.copied'));
+  }
+
+  resetLook(tier: LootfilterTier): Promise<void> {
+    return this.change(() => this.api.resetLook({ type: tier.type, tier: tier.tier }));
   }
 
   // Read again when a tier opens, so a sound file the player just dropped in the folder shows up.

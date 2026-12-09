@@ -60,6 +60,10 @@
               <span>{{ appliedText() }}</span>
               <span class="dot"></span>
               <span class="muted">{{ 'lf.localName' | t: { name: st.localName } }}</span>
+              @for (p of picks(); track p) {
+                <span class="dot"></span>
+                <span>{{ p }}</span>
+              }
             </p>
 
             @if (st.updateAvailable) {

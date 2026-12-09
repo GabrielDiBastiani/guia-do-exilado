@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import type { LootfilterSound, LootfilterTier } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
+import { soundOf } from './lootfilter-look';
 import { DEFAULT_VOLUME, GAME_SOUNDS, NAMED_SOUNDS, VOLUMES } from './lootfilter-text';
 import { LootfilterState } from './lootfilter.state';
 
@@ -17,7 +18,7 @@ const customValue = (file: string) => `c${file}`;
   styleUrls: ['./shared.scss'],
   template: `
     <div class="sound">
-      <span class="label"><app-icon name="bell" [size]="14" />{{ 'lf.snd.title' | t }}</span>
+      <span class="label"><app-icon name="volume" [size]="16" />{{ 'lf.snd.title' | t }}</span>
       <app-select
         class="pick"
         [options]="options()"
@@ -36,16 +37,24 @@ const customValue = (file: string) => `c${file}`;
             </button>
           }
         </span>
-        <button class="ic" (click)="listen()" [disabled]="!canListen()" [title]="(canListen() ? 'lf.snd.listen' : 'lf.snd.noListen') | t" [attr.aria-label]="'lf.snd.listen' | t">
-          <app-icon name="play" [size]="14" />
+        <button class="btn small" (click)="listen()" [disabled]="!canListen()" [title]="(canListen() ? 'lf.snd.listen' : 'lf.snd.noListen') | t">
+          <app-icon name="play" [size]="14" /> {{ 'lf.snd.listen' | t }}
         </button>
       }
     </div>
-    @if (!state.sounds().custom.length) {
-      <p class="muted tip">{{ 'lf.snd.customTip' | t }}</p>
+    <button class="how" (click)="help.set(!help())" [attr.aria-expanded]="help()">
+      <app-icon name="folder" [size]="14" />{{ 'lf.snd.how' | t }}
+    </button>
+    @if (help()) {
+      <p class="muted">{{ 'lf.snd.customTip' | t }}</p>
     }
   `,
   styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
     .sound {
       display: flex;
       flex-wrap: wrap;
@@ -55,16 +64,33 @@ const customValue = (file: string) => `c${file}`;
     .label {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      color: var(--muted);
+      gap: var(--space-xs);
+      color: var(--title);
+      font-family: var(--font-title);
       font-size: var(--fs-sm);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
     }
     .pick {
-      min-width: 220px;
+      flex: 1;
+      min-width: 200px;
     }
-    .tip {
-      margin-top: var(--space-xs);
-      font-size: var(--fs-xs);
+    .how {
+      display: inline-flex;
+      align-items: center;
+      align-self: flex-start;
+      gap: var(--space-xs);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: var(--fs-sm);
+      cursor: pointer;
+      &:hover {
+        color: var(--copper-2);
+        text-decoration: underline;
+      }
     }
   `,
 })
@@ -73,13 +99,9 @@ export class LootfilterSoundComponent implements OnInit {
   protected readonly state = inject(LootfilterState);
   readonly tier = input.required<LootfilterTier>();
   protected readonly volumes = VOLUMES;
+  protected readonly help = signal(false);
 
-  protected readonly current = computed<LootfilterSound | null>(() => {
-    const style = this.tier().style;
-    if (style.sound) return { kind: 'game', id: style.sound.id, volume: style.sound.volume ?? DEFAULT_VOLUME };
-    if (style.customSound) return { kind: 'custom', file: style.customSound.file, volume: style.customSound.volume ?? DEFAULT_VOLUME };
-    return null;
-  });
+  protected readonly current = computed<LootfilterSound | null>(() => soundOf(this.tier().style, DEFAULT_VOLUME));
 
   protected readonly volume = computed(() => this.current()?.volume ?? DEFAULT_VOLUME);
 

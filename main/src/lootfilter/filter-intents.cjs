@@ -42,7 +42,8 @@ const ACTION_RULES = {
   SetFontSize: (v) => v.length === 1 && intIn(1, 100)(v[0]),
   PlayAlertSound: (v) => (v.length === 1 || v.length === 2) && intIn(1, 16)(v[0]) && (v.length === 1 || intIn(0, 300)(v[1])),
   PlayEffect: (v) => (v.length === 1 || (v.length === 2 && v[1] === 'Temp')) && WORD_RE.test(v[0]),
-  MinimapIcon: (v) => v.length === 3 && intIn(0, 2)(v[0]) && WORD_RE.test(v[1]) && WORD_RE.test(v[2]),
+  // `-1` switches off an icon an earlier block with Continue gave the item.
+  MinimapIcon: (v) => (v.length === 1 && v[0] === '-1') || (v.length === 3 && intIn(0, 2)(v[0]) && WORD_RE.test(v[1]) && WORD_RE.test(v[2])),
 };
 
 const SOUND_KEYS = ['PlayAlertSound', 'PlayAlertSoundPositional', 'CustomAlertSound', 'CustomAlertSoundOptional'];
@@ -57,7 +58,8 @@ function cleanSound(raw) {
   if (raw === null) return null;
   if (!raw || typeof raw !== 'object' || !volumeOk(raw.volume)) return undefined;
   if (raw.kind === 'game' && Number.isInteger(raw.id) && raw.id >= 1 && raw.id <= SOUND_IDS) return { kind: 'game', id: raw.id, volume: raw.volume };
-  if (raw.kind === 'custom' && isSoundFile(raw.file)) return { kind: 'custom', file: raw.file, volume: raw.volume };
+  if (raw.kind === 'custom' && isSoundFile(raw.file))
+    return { kind: 'custom', file: raw.file, volume: raw.volume, ...(raw.optional === true ? { optional: true } : {}) };
   return undefined;
 }
 
@@ -266,7 +268,7 @@ function withSound(block, sound) {
   const line =
     sound.kind === 'game'
       ? formatLine(newLinePrefix(next), positional ? 'PlayAlertSoundPositional' : 'PlayAlertSound', '', [String(sound.id), String(sound.volume)], false)
-      : formatLine(newLinePrefix(next), 'CustomAlertSound', '', [sound.file], true) + ' ' + sound.volume;
+      : formatLine(newLinePrefix(next), sound.optional ? 'CustomAlertSoundOptional' : 'CustomAlertSound', '', [sound.file], true) + ' ' + sound.volume;
   const continueAt = next.lines.findIndex((l, i) => i > 0 && (parseBodyLine(l.text, next.enabled) || {}).key === 'Continue');
   const at = found.length ? Math.min(found[0].line, next.lines.length) : continueAt > 0 ? continueAt : next.lines.length;
   return insertLine(next, at, line);
@@ -283,4 +285,4 @@ function applyIntents(filter, intents) {
   return { filter: current, unresolved };
 }
 
-Object.assign(exports, { validateIntent, applyIntents, isSoundFile, THRESHOLD_KEYS });
+Object.assign(exports, { validateIntent, cleanTarget, applyIntents, isSoundFile, THRESHOLD_KEYS });

@@ -1,5 +1,6 @@
 'use strict';
 const { THRESHOLD_KEYS } = require('./filter-intents.cjs');
+const { overridesFor } = require('./filter-overrides.cjs');
 
 const numbers = (values) => values.map(Number).filter((n) => Number.isFinite(n));
 
@@ -14,15 +15,20 @@ function styleOf(block) {
     else if (a.key === 'PlayAlertSound' || a.key === 'PlayAlertSoundPositional')
       style.sound = { id: Number(v[0]), volume: v[1] === undefined ? null : Number(v[1]) };
     else if (a.key === 'CustomAlertSound' || a.key === 'CustomAlertSoundOptional')
-      style.customSound = { file: String(v[0] || ''), volume: v[1] === undefined ? null : Number(v[1]) };
-    else if (a.key === 'PlayEffect') style.effect = { color: v[0], temp: v[1] === 'Temp' };
-    else if (a.key === 'MinimapIcon') style.minimap = { size: Number(v[0]), color: v[1], shape: v[2] };
+      style.customSound = {
+        file: String(v[0] || ''),
+        volume: v[1] === undefined ? null : Number(v[1]),
+        ...(a.key === 'CustomAlertSoundOptional' ? { optional: true } : {}),
+      };
+    else if (a.key === 'PlayEffect' && v[0] !== 'None') style.effect = { color: v[0], temp: v[1] === 'Temp' };
+    else if (a.key === 'MinimapIcon' && v[0] !== '-1') style.minimap = { size: Number(v[0]), color: v[1], shape: v[2] };
   }
   return style;
 }
 
-function tierOf(block, order) {
+function tierOf(block, order, overrides) {
   return {
+    ...(overrides.length ? { overrides } : {}),
     order,
     type: block.tag.type,
     tier: block.tag.tier,
@@ -43,6 +49,7 @@ function tierOf(block, order) {
 function buildView(filter) {
   const byId = new Map();
   let untagged = 0;
+  const overrides = overridesFor(filter.blocks);
   filter.blocks.forEach((block, order) => {
     if (!block.tag) {
       untagged++;
@@ -50,7 +57,7 @@ function buildView(filter) {
     }
     const id = block.tag.type.split('->')[0];
     if (!byId.has(id)) byId.set(id, { id, tiers: [] });
-    byId.get(id).tiers.push(tierOf(block, order));
+    byId.get(id).tiers.push(tierOf(block, order, overrides[order]));
   });
   return { categories: [...byId.values()], untagged };
 }

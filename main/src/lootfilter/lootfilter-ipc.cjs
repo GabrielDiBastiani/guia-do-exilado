@@ -12,7 +12,8 @@ const overlays = require('../windowing/overlays.cjs');
 const paths = require('./filter-paths.cjs');
 const lfStore = require('./filter-store.cjs');
 const { parseFilter, serializeFilter, stripOnlineHeader } = require('./filter-parser.cjs');
-const { applyIntents, validateIntent } = require('./filter-intents.cjs');
+const { applyIntents, validateIntent, cleanTarget } = require('./filter-intents.cjs');
+const { mergeIntents, withoutLook } = require('./filter-changes.cjs');
 const { buildView } = require('./filter-view.cjs');
 const sounds = require('./alert-sounds.cjs');
 
@@ -21,8 +22,10 @@ const FOCUS_POLL_MS = 50;
 const SEND_GAP_MS = 2000;
 const CHECK_GAP_MS = 10000;
 const FETCH_RECHECK_MS = [3000, 8000, 15000];
+// Pasting a whole look is at most one change per setting.
+const EDIT_MAX = 12;
 
-let cache = { key: '', filter: null, text: null };
+let cache = { key: '', filter: null, text: '' };
 let lastSendAt = 0;
 let lastCheckAt = 0;
 let lastUpdateSent = null;
@@ -53,14 +56,12 @@ function activeOnline() {
 
 function loadBase(online) {
   const key = online.path + '|' + online.hash;
-  if (cache.key !== key) cache = { key, filter: parseFilter(fs.readFileSync(online.path, 'utf8')), text: null };
+  if (cache.key !== key) {
+    // Parsing keeps every byte, so the file text is also the serialized base.
+    const text = fs.readFileSync(online.path, 'utf8');
+    cache = { key, filter: parseFilter(text), text };
+  }
   return cache.filter;
-}
-
-function baseText(online) {
-  const filter = loadBase(online);
-  if (cache.text === null) cache = { ...cache, text: serializeFilter(filter) };
-  return cache.text;
 }
 
 function status() {
@@ -91,49 +92,34 @@ function view() {
   return {
     name: ctx.online.name,
     version: ctx.online.version,
+    strictness: ctx.online.strictness,
+    style: ctx.online.style,
     ...buildView(filter),
     intents,
     unresolved: unresolved.map((u) => ({ index: u.index, reason: u.reason })),
   };
 }
 
-// Same tier and setting replaces the older change, so toggling does not pile up.
-function intentKey(i) {
-  const at = `${i.target.type}|${i.target.tier}`;
-  switch (i.type) {
-    case 'move-base':
-      return `move|${i.target.type}|${i.base}`;
-    case 'add-base':
-    case 'remove-base':
-      return `${i.type}|${at}|${i.base}`;
-    case 'set-threshold':
-      return `threshold|${at}|${i.condition}`;
-    case 'set-action':
-      return `action|${at}|${i.action}`;
-    case 'set-sound':
-      return `sound|${at}`;
-    default:
-      return `${i.type}|${at}`;
-  }
-}
-
-// A change that leaves the online filter as it is just undoes the older one.
-function backToOriginal(online, intent) {
-  const { filter, unresolved } = applyIntents(loadBase(online), [intent]);
-  return unresolved.length === 0 && serializeFilter(filter) === baseText(online);
-}
-
 function edit(raw) {
-  const intent = validateIntent(raw);
-  if (!intent) return { error: 'invalid' };
+  const list = Array.isArray(raw) ? raw : [raw];
+  const intents = list.length <= EDIT_MAX ? list.map(validateIntent) : [null];
+  if (!intents.length || intents.includes(null)) return { error: 'invalid' };
   const ctx = activeOnline();
   if (ctx.error) return { error: ctx.error };
   const name = ctx.online.name;
-  const key = intentKey(intent);
-  const kept = lfStore.intentsFor(name).filter((i) => intentKey(i) !== key);
-  const next = backToOriginal(ctx.online, intent) ? kept : [...kept, intent];
+  const base = loadBase(ctx.online);
+  const next = mergeIntents(base, lfStore.intentsFor(name), intents, cache.text);
   if (next.length > lfStore.MAX_INTENTS) return { error: 'too-many' };
   lfStore.setIntents(name, next);
+  return view();
+}
+
+function resetLook(raw) {
+  const target = cleanTarget(raw);
+  if (!target) return { error: 'invalid' };
+  const ctx = activeOnline();
+  if (ctx.error) return { error: ctx.error };
+  lfStore.setIntents(ctx.online.name, withoutLook(lfStore.intentsFor(ctx.online.name), target));
   return view();
 }
 
@@ -266,6 +252,7 @@ function registerLootfilterIpc() {
   ipcMain.handle('lootfilter:view', call(view));
   ipcMain.handle('lootfilter:edit', call(edit));
   ipcMain.handle('lootfilter:undo', call(undo));
+  ipcMain.handle('lootfilter:reset-look', call(resetLook));
   ipcMain.handle(
     'lootfilter:reset',
     call((categories) => {

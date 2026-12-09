@@ -7,15 +7,21 @@ const crypto = require('node:crypto');
 // No spaces on purpose (`/itemfilter GuiaDoExilado`).
 const LOCAL_NAME = 'GuiaDoExilado';
 const GAME_FOLDER = path.join('My Games', 'Path of Exile 2');
-const HEADER_LINES = 20;
+const HEADER_LINES = 30;
 const MAX_FILTER_BYTES = 5 * 1024 * 1024;
+// NeverSink writes the strictness and style chosen on FilterBlade as `# TYPE:  2-SEMI-STRICT` and `# STYLE:  DEFAULT`.
+const PICKS = { TYPE: 'strictness', STYLE: 'style' };
+const PICK_RE = /^#\s*(TYPE|STYLE):\s*([A-Za-z0-9-]{1,30})\s*$/;
 
 function readHeader(text) {
-  const header = { name: '', realm: '', version: '' };
+  const header = { name: '', realm: '', version: '', strictness: '', style: '' };
   const lines = String(text || '').split('\n', HEADER_LINES);
   for (const raw of lines) {
-    const m = /^#(name|realm|version):(.*)$/.exec(raw.replace(/\r$/, ''));
+    const line = raw.replace(/\r$/, '');
+    const m = /^#(name|realm|version):(.*)$/.exec(line);
     if (m && !header[m[1]]) header[m[1]] = m[2].trim();
+    const p = PICK_RE.exec(line);
+    if (p && !header[PICKS[p[1]]]) header[PICKS[p[1]]] = p[2].toUpperCase();
   }
   return header;
 }
@@ -71,6 +77,8 @@ function describeFilter(file, full, stat) {
           path: full,
           name: header.name || file,
           version: header.version,
+          strictness: header.strictness,
+          style: header.style,
           hash: crypto.createHash('sha1').update(text).digest('hex'),
           mtimeMs: stat.mtimeMs,
         };
