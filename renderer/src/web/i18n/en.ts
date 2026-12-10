@@ -592,8 +592,12 @@ export const EN: Record<string, string> = {
   'timer.reason.nogame': 'game closed',
   'timer.reason.afk': 'idle (AFK)',
   'timer.exportCsv': 'Export CSV',
+  'timer.copyMarkdown': 'Copy Markdown',
+  'timer.exportJson': 'Export JSON',
   'timer.openFolder': 'Open folder',
   'timer.saved': 'CSV saved to {file}',
+  'timer.markdownCopied': 'Markdown summary copied!',
+  'timer.jsonSaved': 'JSON exported: {file}',
   'timer.csvError': 'The CSV could not be saved. If it is open (in Excel, for example), close it and export again.',
   'timer.history': 'Previous runs',
 

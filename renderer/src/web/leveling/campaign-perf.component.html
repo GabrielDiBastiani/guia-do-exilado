@@ -37,6 +37,8 @@
     }
     <button class="btn small danger" (click)="resetTimer()" [disabled]="!timer.run()"><app-icon name="reset" [size]="16" /> {{ 'timer.reset' | t }}</button>
     <button class="btn small" (click)="exportCsv()"><app-icon name="download" [size]="16" /> {{ 'timer.exportCsv' | t }}</button>
+    <button class="btn small" (click)="copyMarkdown()"><app-icon name="copy" [size]="16" /> {{ 'timer.copyMarkdown' | t }}</button>
+    <button class="btn small" (click)="exportJson()"><app-icon name="download" [size]="16" /> {{ 'timer.exportJson' | t }}</button>
     <button class="btn small ghost" (click)="openFolder()" [title]="'timer.openFolder' | t"><app-icon name="folder" [size]="16" /></button>
   </div>
 

@@ -109,6 +109,7 @@ export class TimerService {
 
     this.log.areaEntered$.subscribe((ev) => this.onArea(ev.areaId));
     this.log.levelUp$.subscribe((ev) => this.onLevel(ev.character, ev.level));
+    this.log.death$.subscribe(() => this.onDeath());
     this.lastTick = Date.now();
     setInterval(() => this.tick(), 1000);
   }
@@ -214,6 +215,13 @@ export class TimerService {
     }
     // One act at a time: a bigger jump is most likely another character.
     if (act === this.currentAct() + 1) this.enterAct(act);
+  }
+
+  private onDeath(): void {
+    const r = this.run();
+    if (!r || r.finished) return;
+    this.run.set({ ...r, deaths: (r.deaths ?? 0) + 1 });
+    this.persist(true);
   }
 
   private enterAct(act: number): void {
