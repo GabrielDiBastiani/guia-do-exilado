@@ -162,7 +162,8 @@ async function checkOnStart() {
     // A build the player is importing right now wins: following this one would cancel it.
     if (importing || started !== generation || activeId() !== before.id || fresh.id !== before.id) return;
     if (contentOf(fresh) === contentOf(before)) return dlog('seguir build: conferida ao abrir, sem mudança', { fonte: before.source.kind });
-    const build = withPobFile({ ...fresh, importedAt: before.importedAt });
+    // The PoB XML is tied to the object it came with: the copy must carry it, or the build loses its PoB file.
+    const build = withPobFile(withPobXml({ ...fresh, importedAt: before.importedAt }, pobXmlOf(fresh)));
     follow(build);
     dlog('seguir build: atualizada ao abrir', { fonte: build.source.kind, etapas: build.stages.length });
   } catch (err) {
@@ -250,11 +251,15 @@ function watchPob(build) {
   });
 }
 
-// A missing or damaged file stops following it.
+// A missing or damaged file stops following it; a file busy for a moment does not.
 function activeBuild() {
   const id = activeId();
   if (!id) return null;
-  const saved = store.loadBuild(id);
+  const saved = store.loadBuild(id, { busy: true });
+  if (saved === undefined) {
+    dlog('seguir build: arquivo ocupado, mantida', { id });
+    return null;
+  }
   if (!saved) {
     setActiveId('');
     watchPob(null);

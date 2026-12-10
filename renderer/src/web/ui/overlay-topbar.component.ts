@@ -141,5 +141,7 @@ export class OverlayTopbarComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.stopListening?.();
+    // Closed mid-drag: the window must still hear that the drag ended.
+    if (this.dragging()) this.dragEnd.emit();
   }
 }

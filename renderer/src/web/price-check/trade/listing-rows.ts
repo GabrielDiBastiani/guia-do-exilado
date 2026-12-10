@@ -11,6 +11,8 @@ export interface ListingContext {
 
 export function timeAgo(iso: string, lang: string): string {
   const ms = Date.now() - new Date(iso).getTime();
+  // A listing without a valid date must not throw and hide every other result.
+  if (!Number.isFinite(ms)) return '';
   const rtf = new Intl.RelativeTimeFormat(lang === 'en' ? 'en' : 'pt-BR', { numeric: 'auto', style: 'short' });
   const min = Math.round(ms / 60000);
   if (min < 60) return rtf.format(-Math.max(min, 0), 'minute');

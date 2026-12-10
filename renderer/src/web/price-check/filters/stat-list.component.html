@@ -1,7 +1,7 @@
 @if (state.plan(); as p) {
   @if (stats().length && !state.collapsed()) {
     <div class="srs">
-      @for (s of stats(); track s.key + s.text) {
+      @for (s of stats(); track s.key + s.text + $index) {
         <div [class]="'sr k-' + (s.origin ?? s.tag)" [class.off]="!s.enabled" [class.hid]="s.hidden">
           <button class="rt" [class.on]="s.enabled" (click)="toggleStat(s)" [attr.aria-label]="game.filter(s)"></button>
           <span class="ri">

@@ -9,6 +9,7 @@ import { buildSearchQuery, statIds } from './pathofexile-trade';
 import { type Listing, type PricePlan } from '../filters/interfaces';
 import type { BulkRow, ExchangeResult, FetchedItem, ListingRow, NinjaRef } from './price.models';
 import { groupListings, sellerStatus, timeAgo, toListingRows } from './listing-rows';
+import { ninjaLeagueSlug } from '../../background/ninja-slug';
 
 export type { BulkRow, ListingRow, NinjaRef } from './price.models';
 
@@ -355,7 +356,7 @@ export class PriceService {
     const line = r.data.lines[item.id];
     if (!line) return;
     // Only the Currency page has a known address; for the other types the button has no link.
-    const url = item.group === 'Currency' ? `${NINJA_BASE}/${this.league().toLowerCase().replace(/\s+/g, '')}/currency/${line.detailsId}` : '';
+    const url = item.group === 'Currency' ? `${NINJA_BASE}/${ninjaLeagueSlug(this.league())}/currency/${line.detailsId}` : '';
     const sorted = Object.entries(r.data.lines)
       .filter(([, l]) => l.value > 0)
       .sort((a, b) => a[1].value - b[1].value);

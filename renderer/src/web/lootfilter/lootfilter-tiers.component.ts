@@ -178,6 +178,6 @@ export class LootfilterTiersComponent {
 
   protected add(t: LootfilterTier): void {
     if (!this.canAdd(t)) return;
-    void this.state.addBase(t, this.addText(t)).then(() => this.setAdd(t, ''));
+    void this.state.addBase(t, this.addText(t)).then((ok) => ok && this.setAdd(t, ''));
   }
 }

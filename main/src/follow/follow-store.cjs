@@ -119,14 +119,18 @@ function cleanBuild(raw) {
   };
 }
 
-function loadBuild(id) {
+// Antivirus or another program holding the file for a moment: not a reason to forget the build.
+const BUSY_CODES = new Set(['EBUSY', 'EPERM', 'EACCES', 'EMFILE']);
+
+// null = missing or damaged; undefined = could not be read right now (only when asked with { busy: true }).
+function loadBuild(id, { busy = false } = {}) {
   if (!dir || !validId(id)) return null;
   try {
     const file = fileOf(id);
     if (fs.statSync(file).size > MAX_FILE_BYTES) return null;
     return cleanBuild(JSON.parse(fs.readFileSync(file, 'utf8')));
-  } catch {
-    return null;
+  } catch (err) {
+    return busy && BUSY_CODES.has(err?.code) ? undefined : null;
   }
 }
 
@@ -172,6 +176,11 @@ function saveBuild(build) {
     fs.writeFileSync(tmp, text, 'utf8');
     fs.renameSync(tmp, file);
   } catch {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      /* never written */
+    }
     return false;
   }
   prune(clean.id);

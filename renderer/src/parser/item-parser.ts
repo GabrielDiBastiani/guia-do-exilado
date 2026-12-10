@@ -23,6 +23,7 @@ export interface ItemMod {
   incr?: number;
   // Average roll quality (0..1) over the values with a range.
   roll?: number;
+  rollLines?: number;
 }
 
 export interface ParsedItem {
@@ -239,7 +240,12 @@ export function parseItem(raw: string): ParsedItem | null {
         }
         scaleByQuality(parts, cur.tags);
         cur.lines.push(parts);
-        if (rolls.length) cur.roll = ((cur.roll ?? 0) * (cur.lines.length - 1) + rolls.reduce((a, b) => a + b, 0) / rolls.length) / cur.lines.length;
+        if (rolls.length) {
+          // Averaged over the lines that have a range only: a fixed line must not pull the roll down.
+          const n = (cur.rollLines ?? 0) + 1;
+          cur.roll = ((cur.roll ?? 0) * (n - 1) + rolls.reduce((a, b) => a + b, 0) / rolls.length) / n;
+          cur.rollLines = n;
+        }
       }
       continue;
     }

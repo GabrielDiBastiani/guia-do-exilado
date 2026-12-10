@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, computed, effect, signal } 
 import { FormsModule } from '@angular/forms';
 import { bridge, type TradeAuthState } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
+import { DataService } from '../background/data.service';
 import type { AppConfig } from '../background/models';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { IconComponent } from '../ui/icon.component';
@@ -34,11 +35,13 @@ export class SettingsPriceComponent {
   ]);
   protected readonly listingOptions = computed<SelectOption[]>(() => this.listingModes.map((m) => ({ value: m, label: this.i18n.t('price.listing.' + m) })));
   private priceData = inject(PriceDataService);
+  private data = inject(DataService);
   protected readonly coreOptions = computed<SelectOption[]>(() => {
     this.priceData.loaded();
+    // Currency names follow the game language.
     return [
-      { value: 'exalted', label: 'Exalted Orb', image: this.priceData.currency('exalted')?.image || undefined },
-      { value: 'chaos', label: 'Chaos Orb', image: this.priceData.currency('chaos')?.image || undefined },
+      { value: 'exalted', label: this.data.gameName('Exalted Orb', 'items'), image: this.priceData.currency('exalted')?.image || undefined },
+      { value: 'chaos', label: this.data.gameName('Chaos Orb', 'items'), image: this.priceData.currency('chaos')?.image || undefined },
     ];
   });
   // Only hand-typed leagues: anything not in the loaded list, or before that only the "(PL12345)" format.

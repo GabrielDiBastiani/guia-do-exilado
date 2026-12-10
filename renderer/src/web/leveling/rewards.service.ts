@@ -66,9 +66,8 @@ export class RewardsService {
           .replace(/^\d+\s+/, '')
           .trim();
         const icon = ICONS.find(([re]) => re.test(name))?.[1] ?? 'relic';
-        const pt = this.i18n.lang() !== 'en';
         let label = this.data.gameName(name, 'items');
-        if (level) label += pt ? ` · nv. ${level}` : ` · lv. ${level}`;
+        if (level) label += ' · ' + this.i18n.t('guides.rewardLv', { n: level });
         if (tier) label += ` · T${tier}`;
         if (qty) label = `${qty} ${label}`;
         return { icon, label, title: part, img: this.data.itemIcon(name) };

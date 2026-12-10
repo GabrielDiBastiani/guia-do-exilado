@@ -14,13 +14,14 @@ export class PersistedStateService {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   async load(): Promise<PersistedState> {
-    addEventListener('beforeunload', () => void bridge.state.set(this.data));
     const s = await bridge.state.get();
     this.data = {
       guide: { ...EMPTY.guide, ...(s?.guide ?? {}) },
       timer: { ...EMPTY.timer, ...(s?.timer ?? {}) },
       history: s?.history ?? [],
     };
+    // Only after the saved state is in memory: closing earlier must not overwrite it with the empty one.
+    addEventListener('beforeunload', () => void bridge.state.set(this.data));
     return this.data;
   }
 

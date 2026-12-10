@@ -38,20 +38,20 @@
       <div class="banner info">
         <app-icon name="check" [size]="16" />
         <span class="b-txt">{{ detectedNotice() }}</span>
-        <button class="x-btn" (click)="detectedNotice.set('')" aria-label="close">×</button>
+        <button class="x-btn" (click)="detectedNotice.set('')" [attr.aria-label]="'widget.close' | t">×</button>
       </div>
     }
     @if (itemNotice()) {
       <div class="banner warn">
         <app-icon name="info" [size]="16" />
         <span class="b-txt">{{ itemNotice() }}</span>
-        <button class="x-btn" (click)="itemNotice.set('')" aria-label="close">×</button>
+        <button class="x-btn" (click)="itemNotice.set('')" [attr.aria-label]="'widget.close' | t">×</button>
       </div>
     }
     @if (error()) {
       <div class="banner bad">
         <span class="b-txt">{{ error() }}</span>
-        <button class="x-btn" (click)="error.set('')" aria-label="close">×</button>
+        <button class="x-btn" (click)="error.set('')" [attr.aria-label]="'widget.close' | t">×</button>
       </div>
     }
 

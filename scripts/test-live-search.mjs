@@ -1,6 +1,7 @@
 // Usage: npm run test:live
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { gzipSync } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 const { LiveSearches, parseLink, readMessage, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_SEARCHES, MAX_FETCH_FAILS } = require('../main/src/trade/trade-live.cjs');
@@ -92,6 +93,19 @@ await test('link do site vira liga e busca', () => {
   assert.equal(parseLink(''), null);
 });
 
+await test('link com a busca comprimida (PoB) vira consulta', () => {
+  const inner = { status: { option: 'securable' }, stats: [{ type: 'weight', filters: [{ id: 'explicit.stat_124131830', value: { weight: 58.9 } }], value: { min: 1 } }], filters: { trade_filters: { filters: { price: { max: 5 } } } } };
+  const packed = gzipSync(JSON.stringify(inner)).toString('base64url');
+  assert.ok(packed.startsWith('H4sI') && packed.length > 200);
+  const p = parseLink(`https://www.pathofexile.com/trade2/search/poe2/Standard/${packed}`);
+  assert.deepEqual(p, { league: 'Standard', query: { query: inner, sort: { price: 'asc' } } });
+  const full = { query: inner, sort: { 'statgroup.0': 'desc' } };
+  assert.deepEqual(parseLink(`https://www.pathofexile.com/trade2/search/poe2/Standard?q=${encodeURIComponent(JSON.stringify(full))}`), { league: 'Standard', query: full });
+  assert.equal(parseLink('https://www.pathofexile.com/trade2/search/poe2/Standard/H4sIlixo'), null);
+  assert.equal(parseLink('https://www.pathofexile.com/trade2/search/poe2/Standard?q=nada'), null);
+  assert.equal(parseLink('https://www.pathofexile.com/trade2/search/poe2/Standard'), null);
+});
+
 await test('mensagens do site', () => {
   assert.deepEqual(readMessage(JSON.stringify({ new: [ID, 'x'] })), { kind: 'ids', ids: [ID] });
   assert.equal(readMessage(JSON.stringify({ result: 'aaaa.bbbbbbbbbb.cccc' })).kind, 'token');
@@ -149,6 +163,26 @@ await test(`no máximo ${MAX_SEARCHES} buscas e sem repetir`, async () => {
   live.remove(live.list()[0].id);
   await assert.rejects(live.add({ league: 'Standard', searchId: 'Search1' }), { code: 'duplicate' });
   await assert.rejects(live.add({ league: 'Standard', searchId: '../x' }), { code: 'invalid' });
+});
+
+await test('push com mais de 10 anúncios busca em lotes, sem perder o resto', async () => {
+  const { live, sockets, found, fetches } = setup();
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  sockets[0].onopen();
+  const ids = Array.from({ length: 23 }, (_, i) => i.toString(16).padStart(32, '0'));
+  sockets[0].onmessage({ data: JSON.stringify({ new: ids }) });
+  for (let i = 0; i < 5; i++) await flush();
+  const asked = fetches.filter((f) => f.ids).map((f) => f.ids.length);
+  assert.deepEqual(asked, [10, 10, 3]);
+  assert.equal(found.reduce((n, f) => n + f.list.length, 0), 23);
+});
+
+await test('id longo do site (busca comprimida) abre a busca ao vivo', async () => {
+  const { live, sockets } = setup();
+  const longId = 'H4sIAAAAAAAAA' + 'x'.repeat(1200);
+  await live.add({ league: 'Standard', searchId: longId });
+  assert.equal(live.list()[0].status, 'connecting');
+  assert.ok(sockets[0].url.endsWith('/Standard/' + longId));
 });
 
 await test('anúncio novo busca uma vez e não repete', async () => {

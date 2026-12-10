@@ -98,8 +98,8 @@ export class CampaignPerfComponent {
 
   protected async copySummary(): Promise<void> {
     this.exportOpen.set(false);
-    await bridge.clipboard.write(campaignMarkdown(this.snapshot(), (k, p) => this.i18n.t(k, p)));
-    this.flash(this.i18n.t('timer.summaryCopied'));
+    const ok = await bridge.clipboard.write(campaignMarkdown(this.snapshot(), (k, p) => this.i18n.t(k, p))).catch(() => false);
+    this.flash(this.i18n.t(ok ? 'timer.summaryCopied' : 'regex.copyFail'));
   }
 
   protected async exportJson(): Promise<void> {

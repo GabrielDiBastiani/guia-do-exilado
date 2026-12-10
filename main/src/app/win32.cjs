@@ -302,6 +302,10 @@ function sendAdvancedCopy() {
   // A held key repeats the hotkey: ignored while the previous copy is still finishing (overlapping sequences leave Alt stuck).
   if (copyBusy) return false;
   copyBusy = true;
+  // Scheduled first: a key call that throws must not leave the omnikey locked until restart.
+  setTimeout(() => {
+    copyBusy = false;
+  }, 260);
   const VK_CONTROL = 0x11;
   const VK_MENU = 0x12;
   const VK_C = 0x43;
@@ -317,9 +321,6 @@ function sendAdvancedCopy() {
     if (!isKeyDown(VK_MENU)) kb(a, VK_MENU, KEYUP);
     if (!isKeyDown(VK_CONTROL)) kb(a, VK_CONTROL, KEYUP);
   }, 110);
-  setTimeout(() => {
-    copyBusy = false;
-  }, 260);
   return true;
 }
 

@@ -29,6 +29,7 @@ export class PobCompareComponent {
   private readonly lang = inject(ItemLangService);
 
   protected readonly raw = signal('');
+  private runSeq = 0;
   protected readonly result = signal<PobEvaluateData | null>(null);
   protected readonly slot = signal('');
   protected readonly editOpen = signal(false);
@@ -113,7 +114,10 @@ export class PobCompareComponent {
     const raw = this.raw().trim();
     if (!raw) return;
     this.clipError.set(false);
+    const my = ++this.runSeq;
     const res = await this.pob.evaluateText(raw);
+    // A newer item was sent meanwhile: this older answer must not cover it.
+    if (my !== this.runSeq) return;
     if (!res.ok) {
       this.result.set(null);
       return;

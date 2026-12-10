@@ -47,7 +47,7 @@
 @if (pob.error()) {
   <div class="err-banner">
     <span [title]="pob.errorDetail()">{{ pob.error() }}</span>
-    <button class="x-btn" (click)="pob.clearError()" aria-label="close">×</button>
+    <button class="x-btn" (click)="pob.clearError()" [attr.aria-label]="'widget.close' | t">×</button>
   </div>
 }
 

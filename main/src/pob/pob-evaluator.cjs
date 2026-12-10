@@ -288,9 +288,10 @@ const CORE_ROWS = [
   ['mana', 'Mana', 'Mana', false],
   ['armour', 'Armour', 'Armour', false],
   ['evasion', 'Evasion', 'Evasion', false],
-  ['movement_speed', 'Move Speed', 'MovementSpeedMod', true],
 ];
 const DETAIL_ROWS = [
+  // PoB keeps movement speed as a multiplier (1.1 = +10%): unscaled, boots with +10% never reached the 0.5 threshold.
+  { key: 'movement_speed', label: 'Move Speed', field: 'MovementSpeedMod', isPct: true, scale: 100, minAbs: 0.5 },
   { key: 'speed', label: 'Speed', field: 'Speed', minPct: 0.5 },
   { key: 'crit_chance', label: 'Crit Chance', field: 'CritChance', isPct: true, minAbs: 0.1 },
   // PoB keeps the crit bonus as a multiplier (2.5 = 250%).

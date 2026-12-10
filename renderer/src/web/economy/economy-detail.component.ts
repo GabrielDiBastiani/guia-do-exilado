@@ -3,6 +3,7 @@ import { bridge } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { EconomyState, KINDS, Row } from './economy.state';
+import { ninjaLeagueSlug } from '../background/ninja-slug';
 
 @Component({
   selector: 'app-economy-detail',
@@ -51,9 +52,6 @@ export class EconomyDetailComponent {
 
   protected openNinja(r: Row): void {
     const slug = KINDS.find((k) => k.id === r.kind)?.slug ?? 'currency';
-    let lg = this.state.league().toLowerCase();
-    const hc = lg.startsWith('hc ');
-    lg = lg.replace(/^hc /, '').replace(/[^a-z0-9]/g, '') + (hc ? 'hc' : '');
-    void bridge.files.openExternal(`https://poe.ninja/poe2/economy/${lg}/${slug}/${r.detailsId}`);
+    void bridge.files.openExternal(`https://poe.ninja/poe2/economy/${ninjaLeagueSlug(this.state.league())}/${slug}/${r.detailsId}`);
   }
 }

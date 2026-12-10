@@ -93,7 +93,7 @@ function parse(raw: unknown): Catalog {
         languages: list(o['languages'], ['pt-BR', 'en'] as const),
         creator: str(o['creator'], 40),
         // Images only from inside the app, never an external address.
-        image: /^[\w\-./]+$/.test(image) && !image.includes('..') ? image : '',
+        image: /^[\w\-./]+$/.test(image) && !image.includes('..') && !image.startsWith('/') ? image : '',
         status: status === 'current' || status === 'waiting' || status === 'old' ? status : undefined,
         league: str(o['league'], 60) || undefined,
         playstyle: str(o['playstyle'], 60) || undefined,

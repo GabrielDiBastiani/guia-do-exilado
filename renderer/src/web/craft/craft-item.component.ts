@@ -37,7 +37,8 @@ export class CraftItemComponent {
       lines.push('--------');
       for (const m of it.mods) lines.push(m.unrevealed ? '(unrevealed desecrated modifier)' : modText(m, 'en') + (m.fractured ? ' (fractured)' : ''));
     }
-    await bridge.clipboard.write(lines.join('\n')).catch(() => false);
-    this.state.say(this.i18n.t('craft.copied'), 'ok');
+    const ok = await bridge.clipboard.write(lines.join('\n')).catch(() => false);
+    if (ok) this.state.say(this.i18n.t('craft.copied'), 'ok');
+    else this.state.say(this.i18n.t('regex.copyFail'), 'err');
   }
 }

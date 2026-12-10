@@ -62,6 +62,7 @@ export class RunesOverlayComponent implements AfterViewInit, OnDestroy {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly league = signal('');
+  private loadSeq = 0;
   protected readonly typing = signal(false);
 
   private readonly rows = computed(() => buildRows(this.defs(), this.lines()));
@@ -123,6 +124,8 @@ export class RunesOverlayComponent implements AfterViewInit, OnDestroy {
       this.lines.set(RUNES_DEMO_LINES);
       return;
     }
+    // Two quick openings: only the newest load may write the prices.
+    const my = ++this.loadSeq;
     this.busy.set(true);
     this.error.set('');
     try {
@@ -134,6 +137,7 @@ export class RunesOverlayComponent implements AfterViewInit, OnDestroy {
       await this.waitDefs();
       const cats = [...new Set(['Currency', ...this.defs().map((d) => d.cat)])];
       const answers = await Promise.all(cats.map((cat) => bridge.price.ninja(league, cat).then((r) => ({ cat, r }))));
+      if (my !== this.loadSeq) return;
       const lines: PriceLine[] = [];
       let failed = '';
       for (const { cat, r } of answers) {
@@ -148,14 +152,15 @@ export class RunesOverlayComponent implements AfterViewInit, OnDestroy {
       this.lines.set(lines);
       if (!lines.length && failed) this.error.set(failed);
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : String(e));
+      if (my === this.loadSeq) this.error.set(e instanceof Error ? e.message : String(e));
     } finally {
-      this.busy.set(false);
+      if (my === this.loadSeq) this.busy.set(false);
     }
   }
 
+  // Up to 3 s for the reward list (a local file); without it only Currency would get prices.
   private async waitDefs(): Promise<void> {
-    for (let i = 0; i < 20 && !this.defs().length; i++) await new Promise((r) => setTimeout(r, 50));
+    for (let i = 0; i < 60 && !this.defs().length; i++) await new Promise((r) => setTimeout(r, 50));
   }
 
   protected name(row: RewardRow | null, en: string): string {

@@ -170,6 +170,7 @@ export class ToolsService {
   });
 
   private ringTimer: ReturnType<typeof setInterval> | null = null;
+  private ringBegan = 0;
   private ctx: AudioContext | null = null;
 
   private readonly i18n = inject(I18n);
@@ -385,11 +386,12 @@ export class ToolsService {
   private startRinging(): void {
     this.overlayClosed.set(false);
     this.beep();
+    // A second alarm ringing during the first gets its own 12 s.
+    this.ringBegan = Date.now();
     if (this.ringTimer) return;
-    const began = Date.now();
     this.ringTimer = setInterval(() => {
       // Repeats every 2 s for up to 12 s; then the alarm stays "rang" until dismissed.
-      if (!this.ringing().length || Date.now() - began > RING_MS) {
+      if (!this.ringing().length || Date.now() - this.ringBegan > RING_MS) {
         this.clearRingTimer();
         return;
       }

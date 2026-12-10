@@ -334,17 +334,19 @@ export class LootfilterState {
   }
 
   // Never listed twice: one already in another tier is moved instead.
-  addBase(tier: LootfilterTier, name: string): Promise<void> {
+  // false when refused: the typed name stays in the box.
+  async addBase(tier: LootfilterTier, name: string): Promise<boolean> {
     const base = this.knownBase(tier.type, name);
-    if (!base || tier.bases.includes(base)) return Promise.resolve();
+    if (!base || tier.bases.includes(base)) return true;
     const holder = (this.byType().get(tier.type) ?? []).find((t) => t.enabled && tierId(t) !== tierId(tier) && t.bases.includes(base));
     // A tier the app cannot edit keeps the item: a move would never apply.
     if (holder && !holder.editable) {
       this.say(this.i18n.t('lf.addLocked'));
-      return Promise.resolve();
+      return false;
     }
-    if (holder) return this.moveBase(holder, base, tierId(tier));
-    return this.edit({ type: 'add-base', target: { type: tier.type, tier: tier.tier }, base });
+    if (holder) await this.moveBase(holder, base, tierId(tier));
+    else await this.edit({ type: 'add-base', target: { type: tier.type, tier: tier.tier }, base });
+    return true;
   }
 
   // An empty list would catch every item, so taking the last one switches the tier off (asked first).

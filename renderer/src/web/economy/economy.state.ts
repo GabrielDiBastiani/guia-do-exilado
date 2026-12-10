@@ -267,7 +267,9 @@ export class EconomyState {
 
   private loadFavs(): Fav[] {
     try {
-      return JSON.parse(localStorage.getItem(FAV_KEY) ?? '[]') as Fav[];
+      // A damaged value must not stop the tab from opening.
+      const raw: unknown = JSON.parse(localStorage.getItem(FAV_KEY) ?? '[]');
+      return Array.isArray(raw) ? (raw.filter((f) => f && typeof f === 'object') as Fav[]) : [];
     } catch {
       return [];
     }

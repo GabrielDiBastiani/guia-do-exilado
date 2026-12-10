@@ -7,12 +7,18 @@ const tradeAuth = require('./trade-auth.cjs');
 
 // One message per player click, only with PoE2 focused; only the '@account ...' text the site provides, never '/' commands.
 let lastWhisperAt = 0;
-function sendWhisper(text) {
+// 'sent', 'busy' (invalid text or inside the 3 s lock) or 'failed' (the game lost focus before typing).
+async function sendWhisper(text) {
   const msg = String(text || '').split(/\r?\n/)[0].trim();
-  if (!/^@\S+ \S/.test(msg) || msg.length > 256 || Date.now() - lastWhisperAt < 3000) return false;
+  if (!/^@\S+ \S/.test(msg) || msg.length > 256 || Date.now() - lastWhisperAt < 3000) return 'busy';
   lastWhisperAt = Date.now();
-  chat.sendChatCommand(msg).catch((err) => dlog('whisper: erro', { msg: err.message }));
-  return true;
+  const sent = await chat.sendChatCommand(msg).catch((err) => {
+    dlog('whisper: erro', { msg: err.message });
+    return false;
+  });
+  // Nothing was typed: the next click must not wait for the lock.
+  if (!sent) lastWhisperAt = 0;
+  return sent ? 'sent' : 'failed';
 }
 
 function registerTradeIpc() {
@@ -39,7 +45,15 @@ function registerTradeIpc() {
   ipcMain.handle('price:exchange', priceCall((league, query) => shared.trade.exchange(String(league), query)));
   ipcMain.handle('trade:auth-status', priceCall((force) => tradeAuth.status(force === true)));
   ipcMain.handle('trade:auth-login', priceCall(() => tradeAuth.login()));
-  ipcMain.handle('trade:auth-logout', priceCall(() => tradeAuth.logout()));
+  ipcMain.handle(
+    'trade:auth-logout',
+    priceCall(async () => {
+      const r = await tradeAuth.logout();
+      // Required here: trade-live-ipc already requires this file.
+      require('./trade-live-ipc.cjs').pauseLiveForLogout();
+      return r;
+    }),
+  );
   ipcMain.handle('price:ninja', priceCall((league, type, force) => shared.trade.ninja(String(league), String(type), force === true)));
 }
 

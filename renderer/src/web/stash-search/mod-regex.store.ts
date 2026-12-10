@@ -67,6 +67,8 @@ export class ModRegexStore {
 
   private async load(id: string): Promise<void> {
     try {
+      // The id can come from an imported collection: only a plain file name is fetched.
+      if (!/^[a-z0-9_-]+$/i.test(id)) throw new Error('invalid id');
       const res = await fetch(`data/regex/${id}.json`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as RegexModData;

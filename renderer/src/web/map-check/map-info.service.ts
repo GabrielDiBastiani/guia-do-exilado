@@ -5,7 +5,7 @@ import { I18n } from '../i18n/i18n';
 import type { ParsedItem } from '../../parser/item-parser';
 import { MapInfo, parseMap } from '../../parser/map-parser';
 import { MAP_MOD_DEFAULT_RANKS, MAP_MOD_LABELS, MAP_PROP_MODS } from './map-mods-pt';
-import { FindMode, MAP_PROPS, MapSearch, atLeastNum, buildMapSearch, buildMapTokens } from './map-regex';
+import { MAP_PROPS, MapSearch, atLeastNum, buildMapSearch, buildMapTokens } from './map-regex';
 
 const RANK_COUNT = 5;
 
@@ -181,30 +181,6 @@ export class MapInfoService {
 
   // Client language: the search compares with the text the game shows.
   private readonly tokens = computed(() => buildMapTokens(this.data.mapMods(), this.data.namesMode()));
-
-  search(mode: 'avoid' | 'find' | 'combine', avoidMin: number, findMode: FindMode): MapSearch {
-    // Old mods no longer roll: they are left out of the search (saves the 250 characters).
-    const mods = this.data.mapMods().filter((m) => m.id !== '000' && !m.legacy);
-    const avoid = mods
-      .filter((m) => !m.prop && this.rank(m.id) >= avoidMin)
-      .sort((a, b) => this.rank(b.id) - this.rank(a.id))
-      .map((m) => m.id);
-    const want = mods
-      .filter((m) => this.interest(m.id) >= (findMode === 'priority' ? 3 : 1))
-      .sort((a, b) => this.interest(b.id) - this.interest(a.id))
-      .map((m) => m.id);
-    return buildMapSearch(
-      {
-        avoid,
-        want,
-        findMode: findMode === 'all' ? 'all' : 'any',
-        mins: {},
-        useAvoid: mode !== 'find',
-        useFind: mode !== 'avoid',
-      },
-      this.searchTokens(),
-    );
-  }
 
   searchBy(o: { avoid: boolean; avoidSkulls: number; find: boolean; minStars: number; all: boolean }): MapSearch {
     const mods = this.data.mapMods().filter((m) => m.id !== '000' && !m.legacy);

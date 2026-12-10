@@ -350,46 +350,6 @@
   color: #cfe9b8;
 }
 
-.l-ic {
-  flex: none;
-  width: 28px;
-  display: grid;
-  place-items: center;
-  color: #c9a06a;
-}
-
-.sec-line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0 4px;
-}
-
-.sec-line .q-ic {
-  color: #e8c48f;
-}
-
-.sec-line h2 {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  color: #f4ebde;
-}
-
-.sec-line .sl-count {
-  padding-left: 12px;
-  border-left: 1px solid #5a4733;
-  color: var(--muted);
-  font-size: var(--fs-md);
-}
-
-.sec-line i {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, #5a4733, transparent);
-}
-
 .rows .r-row:last-child {
   border-bottom: none;
 }

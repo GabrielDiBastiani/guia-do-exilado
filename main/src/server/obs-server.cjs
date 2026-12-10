@@ -250,7 +250,10 @@ class ObsServer {
     server.on('error', (err) => {
       this.error = err.code === 'EADDRINUSE' ? tr('porta em uso', 'port already in use') : String(err.message || err).slice(0, 120);
       this.log?.('obs-server', { error: this.error });
-      if (this.server === server) this.server = null;
+      if (this.server !== server) return;
+      this.server = null;
+      if (this.keepAlive) clearInterval(this.keepAlive);
+      this.keepAlive = null;
     });
     server.listen(port, '127.0.0.1', () => this.log?.('obs-server', { listening: port }));
     this.server = server;

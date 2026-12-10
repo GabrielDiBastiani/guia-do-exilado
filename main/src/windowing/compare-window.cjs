@@ -57,6 +57,13 @@ function createCompareWindow() {
   shared.compareWin.loadURL(overlays.overlayUrl('compare', 'compare'));
   shared.compareWin.webContents.on('did-finish-load', () => applyZoom(shared.compareWin));
   shared.compareWin.on('closed', () => (shared.compareWin = null));
+  // Same as the price card: a crashed page would keep its ready flag and never show again.
+  shared.compareWin.webContents.on('render-process-gone', (_e, details) => {
+    dlog('comparar: janela travou, será recriada', { motivo: String(details?.reason || '') });
+    compareState.visible = false;
+    stopCompareWatch();
+    if (shared.compareWin && !shared.compareWin.isDestroyed()) shared.compareWin.destroy();
+  });
 }
 
 // keepTop: already on screen and only the height changed, so it grows in place.

@@ -66,7 +66,7 @@
     <span class="d">{{ 'set.price.private.d' | t }}</span>
   </div>
   <div class="set-ctrl">
-    <input class="text" [ngModel]="privateLeague()" (change)="patchPrice({ league: $any($event.target).value.trim() })" placeholder="My League (PL12345)" />
+    <input class="text" [ngModel]="privateLeague()" (change)="patchPrice({ league: $any($event.target).value.trim() })" [placeholder]="'set.price.private.ph' | t" />
   </div>
 </div>
 

@@ -488,7 +488,9 @@ export class PobUpgradeComponent implements OnInit, OnDestroy {
   }
 
   protected setPages(v: unknown): void {
-    this.fetchPages.set(Math.max(1, Math.min(MAX_PAGES, Math.round(Number(v)) || MAX_PAGES)));
+    const n = Math.round(Number(v));
+    // Only an empty or invalid box means "all pages"; 0 is clamped to 1.
+    this.fetchPages.set(Math.max(1, Math.min(MAX_PAGES, Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : MAX_PAGES)));
   }
 
   protected numOrNull(v: unknown): number | null {

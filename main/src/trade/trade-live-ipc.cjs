@@ -255,6 +255,8 @@ function liveMessage(err) {
       return tr('Essa busca não pode virar busca ao vivo.', 'This search cannot become a live search.');
     case 'price':
       return tr('Preço máximo inválido.', 'Invalid maximum price.');
+    case 'complex':
+      return tr('O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.', 'The site says this search is too big. Check that you are signed in to the trade site, or remove some filters from the search.');
     case 'login':
       return tr('Entre na sua conta do trade para usar a busca ao vivo.', 'Sign in to the trade site to use live search.');
     case 'game':
@@ -306,7 +308,18 @@ function registerTradeLiveIpc() {
       if (!parsed || !LEAGUE_RE.test(parsed.league)) throw new LiveError('invalid');
       needGame();
       if (!(await tradeAuth.canSign())) throw new LiveError('login');
-      await getLive().add({ ...parsed, name: String(name ?? '') });
+      // A link that carries the query needs a search id from the site before the live socket can open.
+      let searchId = parsed.searchId;
+      if (parsed.query) {
+        if (getLive().list().length >= MAX_SEARCHES) throw new LiveError('full');
+        searchId = await shared.trade.search(parsed.league, parsed.query).then(
+          (s) => s.id,
+          (err) => {
+            throw shared.trade._isComplexityError(err) ? new LiveError('complex') : err;
+          },
+        );
+      }
+      await getLive().add({ league: parsed.league, searchId, name: String(name ?? '') });
       return state();
     }),
   );
@@ -362,12 +375,14 @@ function registerTradeLiveIpc() {
   // Sent in the game's chat, like the price check whisper.
   ipcMain.handle(
     'live:whisper',
-    call((key) => {
+    call(async (key) => {
       const row = rowOf(key);
       if (!row.whisper) throw new Error(tr('Esse anúncio não tem sussurro.', 'This listing has no whisper.'));
       if (!foregroundInfo().poeFocused) throw new Error(tr('Abra o jogo para sussurrar.', 'Open the game to whisper.'));
       checkClick(row);
-      if (!sendWhisper(row.whisper)) throw new Error(tr('Aguarde um instante.', 'Wait a moment.'));
+      const sent = await sendWhisper(row.whisper);
+      if (sent === 'busy') throw new Error(tr('Aguarde um instante.', 'Wait a moment.'));
+      if (sent === 'failed') throw new Error(tr('O jogo saiu da frente antes do sussurro. Clique de novo.', 'The game lost focus before the whisper. Click again.'));
       dismissed.add(row.key);
       refreshCard();
       return true;
@@ -400,4 +415,9 @@ function stopTradeLive() {
   tick = null;
 }
 
-Object.assign(exports, { registerTradeLiveIpc, stopTradeLive });
+// Signed out: open sockets would keep the old cookie until they drop.
+function pauseLiveForLogout() {
+  if (live) live.pauseAll('login');
+}
+
+Object.assign(exports, { registerTradeLiveIpc, stopTradeLive, pauseLiveForLogout });

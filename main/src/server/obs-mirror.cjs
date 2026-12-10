@@ -20,7 +20,9 @@ const ROUNDED_WINDOWS = process.platform === 'win32' && Number(os.release().spli
 function syncObsServer(prev) {
   const c = shared.config?.obs;
   const want = !!(c?.enabled && c?.key);
-  const port = Number(c?.port) || 47631;
+  // A hand-edited port out of range would make listen() throw and stop the config from reaching the other windows.
+  const raw = Number(c?.port);
+  const port = Number.isInteger(raw) && raw >= 1024 && raw <= 65535 ? raw : 47631;
   if (!shared.obs) return;
   if (!want) {
     shared.obs.stop();

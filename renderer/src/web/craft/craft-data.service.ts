@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { IconsService } from '../background/icons.service';
+import { ConfigService } from '../background/config.service';
 import type { CraftClassData, CraftIndex, CraftItem, Omen } from './craft-types';
 
 const CDN = 'https://web.poecdn.com';
@@ -42,6 +43,7 @@ export class CraftDataService {
   readonly exPerDivine = signal(0);
 
   private readonly icons = inject(IconsService);
+  private readonly cfg = inject(ConfigService);
 
   constructor() {
     void this.icons.load().then(() => this.localReady.update((n) => n + 1));
@@ -112,10 +114,13 @@ export class CraftDataService {
     try {
       const l = await bridge.price.leagues();
       if (!l.ok) return;
+      // The league picked in Settings, like the price check and the runes overlay.
+      const wanted = this.cfg.config().price.league;
+      const league = wanted && l.data.list.some((x) => x.id === wanted) ? wanted : l.data.suggested;
       const out: Record<string, MaterialInfo> = { ...this.info() };
       const load = async (kind: string): Promise<number | null> => {
         try {
-          const r = await bridge.price.ninja(l.data.suggested, kind);
+          const r = await bridge.price.ninja(league, kind);
           if (!r.ok || !r.data) return r.ok ? null : Math.min(MAX_RETRY_S, Math.max(1, r.retry ?? 0));
           const exRate = r.data.rates['exalted'] ?? 0;
           if (kind === 'Currency' && exRate) this.exPerDivine.set(exRate);

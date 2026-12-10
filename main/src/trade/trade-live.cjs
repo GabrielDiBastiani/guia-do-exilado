@@ -1,4 +1,5 @@
 'use strict';
+const zlib = require('node:zlib');
 // Trade site live search: the same socket a browser tab opens with "Live". It only warns; buying is always a player click.
 // Each search pauses after RUN_MS (warned WARN_MS before) and only a click renews it, so nothing stays open unattended.
 
@@ -11,10 +12,17 @@ const MAX_RETRIES = 6;
 // A socket open this long counts as healthy: the next drop starts the retries again.
 const STABLE_MS = 2 * 60 * 1000;
 const SEEN_MAX = 300;
+const FETCH_BATCH = 10;
+const MAX_PUSH_IDS = 30;
 // Failed fetches in a row before the search pauses (the site restricts access after many errors).
 const MAX_FETCH_FAILS = 3;
 const NAME_MAX = 60;
-const LINK_RE = /^https:\/\/(?:www\.)?pathofexile\.com\/trade2\/search\/poe2\/([^/?#]{1,80})\/([A-Za-z0-9_-]{4,512})(?:\/live)?\/?(?:[?#].*)?$/i;
+const LINK_RE = /^https:\/\/(?:www\.)?pathofexile\.com\/trade2\/search\/poe2\/([^/?#]{1,80})(?:\/([A-Za-z0-9_-]{4,16000}={0,2}))?(?:\/live)?\/?(?:\?([^#]*))?(?:#.*)?$/i;
+// The site's search ids are now the gzipped query itself, so big searches give ids of thousands of characters.
+const SEARCH_ID_RE = /^[A-Za-z0-9_-]{4,16000}$/;
+// Links made by PoB and the site's share button carry the whole query, gzipped and base64url-encoded ("H4sI" is the gzip header).
+const PACKED_PREFIX = 'H4sI';
+const QUERY_MAX_CHARS = 50_000;
 const ITEM_ID_RE = /^[a-f0-9]{16,128}$/i;
 const TOKEN_RE = /^[A-Za-z0-9._-]{16,4096}$/;
 
@@ -25,15 +33,33 @@ class LiveError extends Error {
   }
 }
 
+// { league, searchId } for a saved search, { league, query } when the link carries the query itself (it must be registered first).
 function parseLink(url) {
   const m = LINK_RE.exec(String(url ?? '').trim());
   if (!m) return null;
   try {
     const league = decodeURIComponent(m[1]).trim();
-    return league ? { league, searchId: m[2] } : null;
+    if (!league) return null;
+    const [, , id, params] = m;
+    if (id && id.startsWith(PACKED_PREFIX)) return withQuery(league, unpackQuery(id));
+    if (id) return SEARCH_ID_RE.test(id) ? { league, searchId: id } : null;
+    const q = new URLSearchParams(params ?? '').get('q');
+    return q ? withQuery(league, JSON.parse(q)) : null;
   } catch {
     return null;
   }
+}
+
+function unpackQuery(packed) {
+  const json = zlib.gunzipSync(Buffer.from(packed, 'base64url'), { maxOutputLength: QUERY_MAX_CHARS }).toString('utf8');
+  return JSON.parse(json);
+}
+
+// The link may hold the full request body or only its "query" part.
+function withQuery(league, obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  const body = obj.query && typeof obj.query === 'object' ? obj : { query: obj, sort: { price: 'asc' } };
+  return JSON.stringify(body).length <= QUERY_MAX_CHARS ? { league, query: body } : null;
 }
 
 function searchUrl(league, searchId) {
@@ -87,7 +113,7 @@ class LiveSearches {
 
   // maxPrice: { amount, currency } when the search came from the price check (shown only, the site filters by it).
   async add({ league, searchId, name = '', maxPrice = null }) {
-    if (!league || !/^[A-Za-z0-9_-]{4,512}$/.test(String(searchId))) throw new LiveError('invalid');
+    if (!league || !SEARCH_ID_RE.test(String(searchId))) throw new LiveError('invalid');
     if (this.searches.size >= MAX_SEARCHES) throw new LiveError('full');
     if ([...this.searches.values()].some((s) => s.searchId === searchId && s.league === league)) throw new LiveError('duplicate');
     const id = `s${++this.seq}`;
@@ -233,12 +259,25 @@ class LiveSearches {
     const msg = readMessage(data);
     if (!msg) return;
     if (msg.kind === 'login') return this.pause(s, 'login');
-    const ids = msg.kind === 'ids' ? msg.ids.filter((x) => !s.seen.has(x) && !s.inflight.has(x)).slice(0, 10) : null;
-    if (ids && !ids.length) return;
-    if (ids) for (const x of ids) s.inflight.add(x);
+    if (msg.kind === 'token') return this.fetchBatch(s, null, msg.token);
+    // The site fetches at most 10 per request: a bigger push goes in batches instead of losing the rest.
+    const ids = msg.ids.filter((x) => !s.seen.has(x) && !s.inflight.has(x)).slice(0, MAX_PUSH_IDS);
+    for (const x of ids) s.inflight.add(x);
+    try {
+      for (let i = 0; i < ids.length; i += FETCH_BATCH) {
+        if (!this.searches.has(s.id) || s.status === 'paused') return;
+        await this.fetchBatch(s, ids.slice(i, i + FETCH_BATCH), null);
+      }
+    } finally {
+      // Whatever stops the loop, no id stays marked as in flight (it could never be fetched again).
+      for (const x of ids) s.inflight.delete(x);
+    }
+  }
+
+  async fetchBatch(s, ids, token) {
     let listings;
     try {
-      listings = await this.fetchNew(s, ids ? { ids } : { token: msg.token });
+      listings = await this.fetchNew(s, ids ? { ids } : { token });
       s.fails = 0;
     } catch (err) {
       // The batch is lost (its token dies in seconds); the next push brings the new ones.
