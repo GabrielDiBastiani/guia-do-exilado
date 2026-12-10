@@ -95,16 +95,29 @@ function parseSkillSets(xml) {
   }));
 }
 
+const nodeList = (text) =>
+  String(text || '')
+    .split(',')
+    .map((x) => Number(x.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
+
+// Points that only count with one weapon set: <WeaponSet1 nodes="..."/> inside the Spec (they are in "nodes" too).
+function weaponSetsOf(body) {
+  const out = {};
+  for (const n of [1, 2]) {
+    const ids = nodeList(block(body, `WeaponSet${n}`)?.attrs.nodes);
+    if (ids.length) out[`set${n}`] = ids;
+  }
+  return out;
+}
+
 function parseTreeSpecs(xml) {
   const tree = block(xml, 'Tree');
   if (!tree) return [];
   const activeId = numberOr(tree.attrs.activeSpec, 1);
   return blocks(tree.body, 'Spec').map((s, i) => {
     const a = s.attrs;
-    const nodes = String(a.nodes || '')
-      .split(',')
-      .map((x) => Number(x.trim()))
-      .filter((n) => Number.isInteger(n) && n > 0);
+    const nodes = nodeList(a.nodes);
     return {
       id: i + 1,
       title: a.title || '',
@@ -113,6 +126,7 @@ function parseTreeSpecs(xml) {
       classId: numberOr(a.classId, 0),
       ascendClassId: numberOr(a.ascendClassId, 0),
       nodes,
+      ...weaponSetsOf(s.body),
     };
   });
 }

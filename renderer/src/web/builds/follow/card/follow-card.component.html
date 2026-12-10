@@ -167,26 +167,7 @@
 
     @if (tip(); as tp) {
       <div class="tip" role="tooltip" [style.top.px]="tp.top" [style.bottom.px]="tp.bottom" [style.max-height.px]="tp.maxH">
-        <b [class]="rarityClass(tp.item)">{{ tipTitle(tp.item) }}</b>
-        @if (tp.item.base && tp.item.base !== tp.item.name) {
-          <span class="base">{{ baseName(tp.item) }}</span>
-        }
-        @if (implicits(tp.item).length) {
-          <ul class="imp">
-            @for (m of implicits(tp.item); track $index) {
-              <li>{{ m }}</li>
-            }
-          </ul>
-        }
-        @if (explicits(tp.item).length) {
-          <ul class="mods">
-            @for (m of explicits(tp.item); track $index) {
-              <li>{{ m }}</li>
-            }
-          </ul>
-        } @else if (!implicits(tp.item).length) {
-          <p class="tip-none">{{ 'follow.items.noMods' | t }}</p>
-        }
+        <app-item-box [tip]="tp.box" />
       </div>
     }
 

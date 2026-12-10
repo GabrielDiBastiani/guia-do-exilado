@@ -186,6 +186,15 @@
     &.removed::before {
       background: repeating-linear-gradient(90deg, #ec6a5a 0 5px, transparent 5px 8px);
     }
+    // Same colours as SET_LOOK in tree-paint.ts.
+    &.set1::before {
+      background: #e5484d;
+      box-shadow: 0 0 5px rgba(229, 72, 77, 0.6);
+    }
+    &.set2::before {
+      background: #45d483;
+      box-shadow: 0 0 5px rgba(69, 212, 131, 0.6);
+    }
     .n {
       margin-left: -2px;
       color: var(--muted);

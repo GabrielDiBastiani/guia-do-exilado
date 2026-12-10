@@ -1,7 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, inject, linkedSignal, signal } from '@angular/core';
 import { bridge, type FollowCardState } from '../../../background/bridge';
 import { ConfigService } from '../../../background/config.service';
-import { DataService } from '../../../background/data.service';
 import type { FollowItem } from '../../../background/models';
 import { buildSearches } from '../../../gems/gem-logic';
 import { I18n, TPipe } from '../../../i18n/i18n';
@@ -11,6 +10,9 @@ import { OverlayTopbarComponent } from '../../../ui/overlay-topbar.component';
 import { demoFollowCardState } from '../follow-demo';
 import { levelStageIndex, nextStart, nextSummary, stageChange, stageProgress, type GemColor } from './follow-card-view';
 import { FollowGemData } from './follow-gem-data';
+import { FollowItemTips } from '../follow-item-tip.service';
+import { ItemBoxComponent } from '../../../price-check/trade/item-box.component';
+import type { TipItem } from '../../../price-check/trade/price-tip';
 
 interface GemView {
   key: string;
@@ -41,6 +43,8 @@ interface TypeSearch {
 
 interface ItemTip {
   item: FollowItem;
+  // Drawn by the same box as the price check eye.
+  box: TipItem;
   top: number | null;
   bottom: number | null;
   maxH: number;
@@ -54,7 +58,7 @@ const SLOT_KEYS = new Set(['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boo
 // Nothing is read from the screen; the main window publishes the build and the level. Browser test: #/follow?demo=1.
 @Component({
   selector: 'app-follow-card',
-  imports: [TPipe, IconComponent, OverlayTopbarComponent],
+  imports: [TPipe, IconComponent, OverlayTopbarComponent, ItemBoxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-card.component.html',
   styleUrls: ['../../../tools/widgets.scss', './follow-card.component.scss'],
@@ -62,9 +66,9 @@ const SLOT_KEYS = new Set(['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boo
 export class FollowCardComponent implements AfterViewInit, OnDestroy {
   private host = inject(ElementRef<HTMLElement>);
   private cfg = inject(ConfigService);
-  private data = inject(DataService);
   private i18n = inject(I18n);
   protected gems = inject(FollowGemData);
+  private tips = inject(FollowItemTips);
 
   // Changes right away on click, then follows the saved value.
   protected readonly pinned = linkedSignal(() => this.cfg.config().follow?.pinned === true);
@@ -180,8 +184,7 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
   }
 
   protected itemName(it: FollowItem): string {
-    if (it.rarity === 'unique' && it.name) return this.data.gameName(it.name, 'uniques');
-    return it.base ? this.data.gameName(it.base, 'bases') : it.name;
+    return this.tips.name(it);
   }
 
   protected slotKey(it: FollowItem): string {
@@ -191,23 +194,6 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
 
   protected rarityClass(it: FollowItem): string {
     return ['unique', 'rare', 'magic'].includes(it.rarity) ? it.rarity : 'normal';
-  }
-
-  // Rare and magic items keep their own name; the base shows under it.
-  protected tipTitle(it: FollowItem): string {
-    return it.rarity === 'unique' || !it.name ? this.itemName(it) : it.name;
-  }
-
-  protected baseName(it: FollowItem): string {
-    return this.data.gameName(it.base, 'bases');
-  }
-
-  protected implicits(it: FollowItem): string[] {
-    return it.mods.slice(0, Math.max(0, it.implicitCount));
-  }
-
-  protected explicits(it: FollowItem): string[] {
-    return it.mods.slice(Math.max(0, it.implicitCount));
   }
 
   // Opens toward the side with more room, inside the card: the window size stays the same.
@@ -221,8 +207,8 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
     const below = c.bottom - r.bottom - TIP_GAP * 2;
     this.tip.set(
       above >= below
-        ? { item: it, top: null, bottom: c.bottom - r.top + TIP_GAP, maxH: above }
-        : { item: it, top: r.bottom - c.top + TIP_GAP, bottom: null, maxH: below },
+        ? { item: it, box: this.tips.tip(it), top: null, bottom: c.bottom - r.top + TIP_GAP, maxH: above }
+        : { item: it, box: this.tips.tip(it), top: r.bottom - c.top + TIP_GAP, bottom: null, maxH: below },
     );
   }
 

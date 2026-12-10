@@ -28,7 +28,7 @@ function groupsOf(skillSet) {
 
 function treeOf(spec) {
   if (!spec) return null;
-  return { version: spec.treeVersion, classId: spec.classId, ascendClassId: spec.ascendClassId, nodes: spec.nodes };
+  return { version: spec.treeVersion, classId: spec.classId, ascendClassId: spec.ascendClassId, nodes: spec.nodes, ...model.treeSets(spec) };
 }
 
 function itemsOf(set, byId) {

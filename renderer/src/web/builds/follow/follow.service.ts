@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { bridge, type FollowCardState, type FollowNotice, type FollowReply } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { DataService } from '../../background/data.service';
@@ -38,6 +38,11 @@ export class FollowService {
     const b = this.build();
     return b ? currentStageIndex(b.stages, this.level(), this.acts()) : -1;
   });
+  // Stage on screen in Minha build, Alt+B and Alt+T alike: a pick (tab or Q/E) holds until the level moves to another stage.
+  readonly viewed = linkedSignal({
+    source: () => `${this.build()?.id}:${this.build()?.importedAt}:${this.current()}`,
+    computation: () => this.current(),
+  });
   readonly starts = computed(() => (this.build()?.stages ?? []).map((s) => stageStart(s, this.acts())));
   readonly nextLevel = computed(() => {
     const b = this.build();
@@ -72,9 +77,10 @@ export class FollowService {
     if (!b) return { build: null, current: -1, level, starts: [] };
     const all = this.starts();
     const kept = b.stages.map((s, i) => ({ s, i })).filter(({ s }) => !s.skipped);
+    const viewed = kept.findIndex(({ i }) => i === this.viewed());
     return {
       build: { ...b, stages: kept.map(({ s }) => s) },
-      current: kept.findIndex(({ i }) => i === this.current()),
+      current: viewed >= 0 ? viewed : kept.findIndex(({ i }) => i === this.current()),
       level,
       starts: kept.map(({ i }) => all[i] ?? null),
     };
@@ -92,6 +98,12 @@ export class FollowService {
       if (!b && kept) this.syncing = this.syncing.then(() => this.syncUpgrader(null)).catch(() => undefined);
     });
     this.log.levelUp$.subscribe((ev) => this.onLevelUp(ev.level, ev.character));
+    // Q/E on the card count only the stages not skipped.
+    bridge.follow.onViewed((index) => {
+      const kept = (this.build()?.stages ?? []).map((s, i) => ({ s, i })).filter(({ s }) => !s.skipped);
+      const hit = kept[index];
+      if (hit) this.viewed.set(hit.i);
+    });
   }
 
   async reload(): Promise<void> {

@@ -109,6 +109,8 @@ function onStageKey(name) {
   if (next === followState.viewed) return;
   followState.viewed = next;
   sendState();
+  // The Minha build tab follows, and its next publish keeps this stage for Alt+T and the next Alt+B.
+  overlays.send(shared.mainWin, 'follow:viewed', next);
 }
 
 async function openFollow() {
@@ -128,7 +130,7 @@ async function openFollow() {
     if (shared.config?.follow?.enabled === false) return dlog('build seguida: janela não abriu', { motivo: 'desligado' });
   }
   overlayExclusive.closeOthers('follow');
-  // Every opening starts on the stage of the current level.
+  // Every opening starts on the stage on screen (the one picked in Minha build, else the level's).
   followState.viewed = levelStage();
   sendState();
   placeFollowWindow();
@@ -201,7 +203,11 @@ function registerFollowWindowIpc() {
 
 overlayExclusive.registerOverlay('follow', { isOpen: isFollowOpen, close: closeFollow, isPinned: isFollowPinned });
 
-// Stage of the character level, as the main window last published it (Caps / Alt+T open on it).
-const publishedStage = () => (Number.isInteger(followState.last?.current) ? followState.last.current : -1);
+// Stage on screen: picked in Minha build or with Q/E on the card, else the level's (Caps / Alt+T open on it).
+function publishedStage() {
+  const n = stageCount();
+  if (n && followState.viewed >= 0 && followState.viewed < n) return followState.viewed;
+  return Number.isInteger(followState.last?.current) ? followState.last.current : -1;
+}
 
 Object.assign(exports, { publishedStage, toggleFollow, closeFollow, isFollowOpen, isFollowPinned, resizeFollowWindow, registerFollowWindowIpc });

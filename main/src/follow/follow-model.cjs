@@ -72,6 +72,16 @@ function slotOf(name) {
   return extra ? `${extra[1]}${extra[2]}` : null;
 }
 
+// Weapon set 1 and 2 points (they are in "nodes" too), kept only when present.
+function treeSets(t) {
+  const out = {};
+  for (const k of ['set1', 'set2']) {
+    const ids = Array.isArray(t?.[k]) ? t[k].filter((n) => Number.isInteger(n) && n > 0) : [];
+    if (ids.length) out[k] = ids;
+  }
+  return out;
+}
+
 function makeStage(fields) {
   const hints = levelHints(fields.title);
   const sourceLevel = validLevel(fields.level);
@@ -86,7 +96,7 @@ function makeStage(fields) {
     skipped: false,
     groups: Array.isArray(fields.groups) ? fields.groups.filter((g) => g && Array.isArray(g.gems) && g.gems.length) : [],
     tree,
-    items: Array.isArray(fields.items) ? fields.items.filter((i) => i && i.slot && i.name) : [],
+    items: Array.isArray(fields.items) ? fields.items.filter((i) => i && i.slot && (i.name || i.mods?.length)) : [],
     notes: String(fields.notes || '').trim(),
   };
 }
@@ -110,4 +120,4 @@ function makeBuild(fields) {
   };
 }
 
-Object.assign(exports, { FOLLOW_FORMAT, fold, cleanTitle, levelHints, slotOf, SLOT_ORDER, makeStage, makeBuild });
+Object.assign(exports, { FOLLOW_FORMAT, fold, cleanTitle, levelHints, slotOf, SLOT_ORDER, treeSets, makeStage, makeBuild });

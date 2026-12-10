@@ -46,33 +46,74 @@ function groupsOf(step) {
     .filter((g) => g.gems.length);
 }
 
+const nodeId = (n) => (typeof n === 'number' ? n : Number(n?.id));
+
+// History is either a flat node list or steps of { add: [...], remove: [...] } replayed in order.
+// A point given as { id, set: 1 | 2 } only counts with that weapon set.
 function treeOf(variant) {
-  const nodes = [
-    ...new Set(
-      arr(variant?.history)
-        .map((h) => (typeof h === 'number' ? h : Number(h?.id)))
-        .filter((n) => Number.isInteger(n) && n > 0),
-    ),
-  ];
-  return nodes.length ? { version: '', nodes } : null;
+  const nodes = new Map();
+  const add = (n) => nodes.set(nodeId(n), n?.set === 1 || n?.set === 2 ? n.set : 0);
+  for (const h of arr(variant?.history)) {
+    if (h && typeof h === 'object' && (Array.isArray(h.add) || Array.isArray(h.remove))) {
+      for (const n of arr(h.add)) add(n);
+      for (const n of arr(h.remove)) nodes.delete(nodeId(n));
+    } else add(h);
+  }
+  const ids = (want) => [...nodes].filter(([n, set]) => Number.isInteger(n) && n > 0 && (want == null || set === want)).map(([n]) => n);
+  const list = ids(null);
+  return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2) }) } : null;
 }
 
-// Rare items in the planner are usually unnamed ("New Item") and bases are internal ids: only named items are kept.
+const RE_RANGE = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g;
+
+// "(65-74)% increased Spell Damage" + { spell_damage_+%: 70 } → "70% increased Spell Damage"; a range with no rolled value stays.
+function fillRanges(lines, rolled) {
+  const left = Object.values(rolled || {}).filter((v) => typeof v === 'number');
+  return lines.map((line) =>
+    line.replace(RE_RANGE, (whole, lo, hi) => {
+      const [a, b] = [Number(lo), Number(hi)].sort((x, y) => x - y);
+      const i = left.findIndex((v) => (v >= a && v <= b) || (Math.abs(v) >= a && Math.abs(v) <= b));
+      if (i < 0) return whole;
+      const v = left.splice(i, 1)[0];
+      // "reduced" stats are stored negative against a positive range; a range that allows negatives keeps the sign.
+      return String(a < 0 ? v : Math.abs(v));
+    }).replace(/\+-(?=\d)/g, '-'),
+  );
+}
+
+function modTexts(group) {
+  const out = [];
+  for (const [modId, rolled] of Object.entries(group || {})) {
+    const lines = common.modLinesById(modId);
+    if (lines) out.push(...fillRanges(lines, rolled));
+  }
+  return out;
+}
+
+// Rares in the planner are often unnamed and their bases are internal ids; uniques come by game id.
+function itemOf(it) {
+  const unique = it?.unique ? common.uniqueById(it.unique) : null;
+  const name = it?.name && it.name !== PLACEHOLDER_ITEM_NAME ? String(it.name) : unique?.name || '';
+  const implicits = [...modTexts(it?.mods?.enchant), ...modTexts(it?.mods?.implicit)];
+  const explicits = ['fractured', 'explicit', 'crafted'].flatMap((g) => modTexts(it?.mods?.[g]));
+  return {
+    name,
+    base: unique?.base || '',
+    rarity: String(it?.rarity || ''),
+    mods: [...implicits, ...explicits],
+    implicitCount: implicits.length,
+  };
+}
+
 function itemsOf(variant, items) {
   const out = [];
   for (const [rawSlot, itemId] of Object.entries(variant?.items || {})) {
-    const name = Object.hasOwn(SLOT_NAMES, rawSlot) ? SLOT_NAMES[rawSlot] : rawSlot;
-    const slot = name ? model.slotOf(name) : null;
-    const it = items?.[itemId];
-    if (!slot || !it?.name || it.name === PLACEHOLDER_ITEM_NAME) continue;
-    out.push({
-      slot,
-      name: String(it.name),
-      base: '',
-      rarity: String(it.rarity || ''),
-      mods: [],
-      implicitCount: 0,
-    });
+    const slotName = Object.hasOwn(SLOT_NAMES, rawSlot) ? SLOT_NAMES[rawSlot] : rawSlot;
+    const slot = slotName ? model.slotOf(slotName) : null;
+    const it = items && Object.hasOwn(items, itemId) ? items[itemId] : null;
+    if (!slot || !it) continue;
+    const item = itemOf(it);
+    if (item.name || item.mods.length) out.push({ slot, ...item });
   }
   return out;
 }

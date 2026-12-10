@@ -85,7 +85,8 @@ export function demoSpecs(tree: Pob2Tree, classId = DEMO_CLASS): PobTreeSpec[] {
   const second = main.slice(0, 40).filter((_, i) => i < 20 || i > 22);
   return [
     spec(1, 'Act 1', [...main.slice(0, 25), ...asc.slice(0, 3)]),
-    spec(2, 'Act 3', [...second, ...asc.slice(0, 5)], true),
+    // Last points of the stage only count with one weapon set (red 1, green 2).
+    { ...spec(2, 'Act 3', [...second, ...asc.slice(0, 5)], true), set1: second.slice(-6, -3), set2: second.slice(-3) },
     spec(3, '', [...main.slice(0, 60), ...asc.slice(0, 8)]),
   ];
 }

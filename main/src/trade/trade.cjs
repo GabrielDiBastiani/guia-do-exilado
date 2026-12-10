@@ -375,6 +375,11 @@ class TradeClient {
       fresh: true,
       requireLogin: true,
       headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    }).catch((err) => {
+      // Not in the seller's league: the token is still good once the player switches league.
+      if (err.status === 400 && /same league/i.test(err.message))
+        throw new TradeError(tr('Você precisa estar online na mesma liga do vendedor. Entre nessa liga e clique de novo.', 'You must be online in the same league as the seller. Join that league and click again.'), { status: 400, code: 'league' });
+      throw err;
     });
     this.log('esconderijo: viagem pedida', { ok: !!j.success });
     return { success: !!j.success };

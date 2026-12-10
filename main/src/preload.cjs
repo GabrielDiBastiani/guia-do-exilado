@@ -174,6 +174,7 @@ contextBridge.exposeInMainWorld('exilado', {
     onChanged: on('follow:changed'),
     publish: (state) => ipcRenderer.send('follow:publish', state),
     notify: (notice) => ipcRenderer.send('follow:notify', notice),
+    onViewed: on('follow:viewed'),
     onState: on('follow:state'),
     size: (w, h) => ipcRenderer.send('follow:size', w, h),
     close: () => ipcRenderer.send('follow:close'),

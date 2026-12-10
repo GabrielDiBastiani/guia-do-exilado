@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { FOLLOW_FORMAT } = require('./follow-model.cjs');
+const { FOLLOW_FORMAT, treeSets } = require('./follow-model.cjs');
 
 const BUILDS_KEPT = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -53,17 +53,24 @@ function cleanTree(t) {
   const out = { version: str(t.version), nodes };
   if (Number.isInteger(t.classId)) out.classId = t.classId;
   if (Number.isInteger(t.ascendClassId)) out.ascendClassId = t.ascendClassId;
+  const taken = new Set(nodes);
+  for (const [k, ids] of Object.entries(treeSets(t))) {
+    const kept = ids.filter((n) => taken.has(n));
+    if (kept.length) out[k] = kept;
+  }
   return out;
 }
 
 function cleanItem(i) {
-  if (!isObj(i) || !RE_SLOT.test(str(i.slot)) || !str(i.name)) return null;
+  if (!isObj(i) || !RE_SLOT.test(str(i.slot))) return null;
+  const mods = list(i.mods, MAX.mods).filter((m) => typeof m === 'string').map((m) => str(m));
+  if (!str(i.name) && !mods.length) return null;
   return {
     slot: i.slot,
     name: str(i.name),
     base: str(i.base),
     rarity: str(i.rarity),
-    mods: list(i.mods, MAX.mods).filter((m) => typeof m === 'string').map((m) => str(m)),
+    mods,
     implicitCount: Math.max(0, int(i.implicitCount) ?? 0),
   };
 }

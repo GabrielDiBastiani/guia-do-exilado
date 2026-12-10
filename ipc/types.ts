@@ -51,7 +51,8 @@ export interface HudCommand {
 
 // The main process never throws: it returns ok/error.
 // `status` = HTTP status when the site answered (0 = nothing reached it: login, wait, network).
-export type PriceReply<T> = { ok: true; data: T } | { ok: false; error: string; retry?: number; status?: number };
+// code 'league' = the player is not in the seller's league; 'login' = not signed in to the trade site.
+export type PriceReply<T> = { ok: true; data: T } | { ok: false; error: string; retry?: number; status?: number; code?: string };
 
 export interface TradeAuthState {
   loggedIn: boolean;
@@ -262,6 +263,9 @@ export interface PobTreeSpec {
   classId: number;
   ascendClassId: number;
   nodes: number[];
+  // Points that only count with weapon set 1 or 2 (also listed in nodes).
+  set1?: number[];
+  set2?: number[];
 }
 
 export interface PobBuildData {
@@ -961,6 +965,7 @@ export type FollowReply<T> = { ok: true; data: T } | { ok: false; code: FollowEr
 // What the main window sends to the Alt+B card: the whole build so Q/E can browse, plus the stage for the current level.
 export interface FollowCardState {
   build: FollowBuild | null;
+  // Stage on screen (the one picked in Minha build, else the level's); Alt+B and Alt+T open on it.
   current: number;
   level: number | null;
   // Start level of each stage (null = unknown), same order as build.stages.
@@ -1004,6 +1009,8 @@ export interface ExiladoFollowApi {
   onChanged(cb: (build: FollowBuild | null) => void): Unsub;
   publish(state: FollowCardState): void;
   notify(notice: FollowNotice): void;
+  // Q/E on the Alt+B card moved to this stage (index among the stages not skipped).
+  onViewed(cb: (index: number) => void): Unsub;
   // #/follow card
   onState(cb: (state: FollowCardState) => void): Unsub;
   // Page pixels (the window is this times the overlay zoom).

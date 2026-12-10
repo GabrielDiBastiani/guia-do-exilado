@@ -31,6 +31,11 @@ const LOOK: Readonly<Record<NodeState, StateLook>> = {
   removed: { line: '#ec6a5a', glow: '', node: ['#1a0d0b', '#1a0d0b', '#1a0d0b'], dash: [6, 5] },
 };
 const START_COLOR = '#e8b04a';
+// Weapon set 1 red and set 2 green, as in the game and in Path of Building (legend in tree-overlay.component.scss).
+const SET_LOOK = {
+  1: { line: '#e5484d', node: ['#ffe3e3', '#ef5d5d', '#9a1f24'] },
+  2: { line: '#45d483', node: ['#e3ffee', '#55dd8e', '#1d7a44'] },
+} as const;
 const OUTLINE = 'rgba(0, 0, 0, 0.75)';
 const MIN_LINE_PX = 3.2;
 const MIN_NODE_PX = 3.5;
@@ -63,24 +68,26 @@ function paintEdges(ctx: CanvasRenderingContext2D, scene: Scene, vp: Viewport): 
   const lineW = Math.max(MIN_LINE_PX / k, LINE_WIDTH);
   const added = addedGradient(ctx, scene, vp);
   for (const state of ['removed', 'kept', 'added'] as const) {
-    const edges = scene.edges.filter((e) => e.state === state);
-    if (!edges.length) continue;
-    const look = LOOK[state];
-    ctx.beginPath();
-    for (const e of edges) addSegment(ctx, e.seg);
-    if (look.glow) {
-      ctx.setLineDash([]);
-      ctx.strokeStyle = look.glow;
-      ctx.lineWidth = lineW + (GLOW_PX * 2) / k;
+    for (const set of [0, 1, 2] as const) {
+      const edges = scene.edges.filter((e) => e.state === state && e.set === set);
+      if (!edges.length) continue;
+      const look = LOOK[state];
+      ctx.beginPath();
+      for (const e of edges) addSegment(ctx, e.seg);
+      if (look.glow) {
+        ctx.setLineDash([]);
+        ctx.strokeStyle = look.glow;
+        ctx.lineWidth = lineW + (GLOW_PX * 2) / k;
+        ctx.stroke();
+      }
+      ctx.setLineDash(look.dash.map((d) => d / k));
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = lineW + (OUTLINE_PX * 2) / k;
+      ctx.stroke();
+      ctx.strokeStyle = set ? SET_LOOK[set].line : state === 'added' ? added : look.line;
+      ctx.lineWidth = lineW;
       ctx.stroke();
     }
-    ctx.setLineDash(look.dash.map((d) => d / k));
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = lineW + (OUTLINE_PX * 2) / k;
-    ctx.stroke();
-    ctx.strokeStyle = state === 'added' ? added : look.line;
-    ctx.lineWidth = lineW;
-    ctx.stroke();
   }
   ctx.setLineDash([]);
 }
@@ -106,9 +113,11 @@ function paintNodes(ctx: CanvasRenderingContext2D, scene: Scene, k: number): voi
     ctx.beginPath();
     ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
     const fill = ctx.createRadialGradient(n.x - r * 0.3, n.y - r * 0.3, r * 0.1, n.x, n.y, r);
-    fill.addColorStop(0, look.node[0]);
-    fill.addColorStop(0.45, look.node[1]);
-    fill.addColorStop(1, look.node[2]);
+    // A weapon set point keeps the halo of its state (new or kept) and takes the set colour.
+    const colors = n.set ? SET_LOOK[n.set].node : look.node;
+    fill.addColorStop(0, colors[0]);
+    fill.addColorStop(0.45, colors[1]);
+    fill.addColorStop(1, colors[2]);
     ctx.fillStyle = fill;
     ctx.fill();
     ctx.strokeStyle = n.state === 'removed' ? look.line : OUTLINE;

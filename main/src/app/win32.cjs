@@ -224,6 +224,25 @@ function gameWindowExists() {
   }
 }
 
+// Install folder of the open game, from its executable path (the process is only queried, never read): finds installs
+// outside the usual folders. PoE1 (title "Path of Exile", no "2" in the path) is left out.
+function runningGameFolder() {
+  const a = load();
+  if (!a || !a.FindWindowW) return '';
+  try {
+    const hwnd = a.FindWindowW('POEWindowClass', null);
+    if (!hwnd) return '';
+    const full = exePathOf(a, hwnd);
+    const name = full.split(/[\\/]/).pop() || '';
+    if (!POE_EXE.test(name)) return '';
+    const title = readWide(a.GetWindowTextW, hwnd);
+    if (/^path of exile\s*$/i.test(title.trim()) && !/path ?of ?exile ?2/i.test(full)) return '';
+    return full.slice(0, full.length - name.length).replace(/[\\/]+$/, '');
+  } catch {
+    return '';
+  }
+}
+
 // Windows only allows this right after a player click in the Guide.
 function focusGameWindow() {
   const a = load();
@@ -613,4 +632,4 @@ function gameWindowBelow(handle) {
   return null;
 }
 
-module.exports = { copyItemAfterRelease, cancelCopyAfterRelease, sameWindow, gameWindowBelow, gameClientRect, windowZOrder, watchForeground, setExtraTitle, foregroundHandle, restoreForeground, focusGameWindow, copyItemForPrice, copyDeadline, COPY_WAIT_MS, modifiersOf, foregroundInfo, foregroundGameElevated, gameWindowExists, sendAdvancedCopy, clipboardSequence, sendChatPaste, isKeyDown, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap };
+module.exports = { runningGameFolder, copyItemAfterRelease, cancelCopyAfterRelease, sameWindow, gameWindowBelow, gameClientRect, windowZOrder, watchForeground, setExtraTitle, foregroundHandle, restoreForeground, focusGameWindow, copyItemForPrice, copyDeadline, COPY_WAIT_MS, modifiersOf, foregroundInfo, foregroundGameElevated, gameWindowExists, sendAdvancedCopy, clipboardSequence, sendChatPaste, isKeyDown, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap };

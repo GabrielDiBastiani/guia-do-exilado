@@ -42,7 +42,7 @@ interface TradeProp {
   displayMode?: number;
 }
 
-type TipKind = 'prop' | 'req' | 'socket' | 'enchant' | 'rune' | 'implicit' | 'explicit' | 'fractured' | 'desecrated' | 'crafted' | 'state' | 'desc' | 'flavour';
+export type TipKind = 'prop' | 'req' | 'socket' | 'enchant' | 'rune' | 'implicit' | 'explicit' | 'fractured' | 'desecrated' | 'crafted' | 'state' | 'desc' | 'flavour';
 
 export interface TipLine {
   kind: TipKind;

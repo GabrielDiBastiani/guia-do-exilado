@@ -21,7 +21,7 @@ function registerTradeIpc() {
       return { ok: true, data: await fn(...args) };
     } catch (err) {
       dlog('preço: erro', { msg: err.message, status: err.status, network: err.network, detail: err.detail });
-      return { ok: false, error: String(err.message || err), retry: err.retry || 0, status: err.status || 0 };
+      return { ok: false, error: String(err.message || err), retry: err.retry || 0, status: err.status || 0, ...(typeof err.code === 'string' ? { code: err.code } : {}) };
     }
   };
   ipcMain.on('price:whisper', (_e, text) => void sendWhisper(text));

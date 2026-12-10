@@ -75,6 +75,12 @@
       <span class="key added">{{ 'treeov.new' | t }}<span class="n">{{ counts().added }}</span></span>
       <span class="key kept">{{ 'treeov.kept' | t }}<span class="n">{{ counts().kept }}</span></span>
       <span class="key removed">{{ 'treeov.removed' | t }}<span class="n">{{ counts().removed }}</span></span>
+      @if (counts().set1) {
+        <span class="key set1">{{ 'treeov.set1' | t }}<span class="n">{{ counts().set1 }}</span></span>
+      }
+      @if (counts().set2) {
+        <span class="key set2">{{ 'treeov.set2' | t }}<span class="n">{{ counts().set2 }}</span></span>
+      }
       @if (help()) {
         <span class="hint">{{ 'treeov.hint' | t: keys() }}</span>
       }

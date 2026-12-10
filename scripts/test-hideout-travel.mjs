@@ -45,4 +45,26 @@ for (const bad of ['', 'curto', 'tem espaço no meio do token', '<script>alert(1
   assert.equal(c.calls.length, 0, 'sem login nada vai ao site');
 }
 
-console.log('viagem ao hideout: 9 testes OK');
+{
+  // Seller in another league: the site answers 400 and the token stays good (debug.log of 10/12/2026).
+  const c = fakeClient();
+  c.http = async () => {
+    throw Object.assign(new Error('Invalid query; You must be online in the same league as the seller in order to secure and purchase the item'), { status: 400 });
+  };
+  await assert.rejects(() => c.travelToHideout(TOKEN), (err) => err.code === 'league' && err.status === 400 && !/Invalid query/.test(err.message), 'outra liga: aviso próprio');
+  c.http = async () => {
+    throw Object.assign(new Error('Invalid query'), { status: 400 });
+  };
+  await assert.rejects(() => c.travelToHideout(TOKEN), (err) => err.code !== 'league', 'outro 400 segue como antes');
+}
+
+{
+  // The button only goes away when the site really used the token.
+  const { travelSpent } = await import('../renderer/src/web/background/trade-site.ts');
+  assert.equal(travelSpent({ ok: false, error: 'x', status: 400, code: 'league' }), false, 'outra liga mantém o botão');
+  assert.equal(travelSpent({ ok: false, error: 'x', status: 400 }), true, 'outro 400 gasta o convite');
+  assert.equal(travelSpent({ ok: false, error: 'x', status: 429 }), false, 'espera mantém o botão');
+  assert.equal(travelSpent({ ok: true, data: { success: true } }), true, 'viagem feita gasta o convite');
+}
+
+console.log('viagem ao hideout: 15 testes OK');

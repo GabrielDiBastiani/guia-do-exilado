@@ -485,6 +485,61 @@ same(
   'Maxroll: planner no HTML do guia',
 );
 same(maxroll.plannerIdFromGuide('<div></div>'), null, 'Maxroll: guia sem planner');
+
+// Newer planners: tree history as { add, remove } steps, unnamed rares and uniques by game id.
+const newer = maxroll.buildFromMaxrollPlanner({
+  name: 'Novo formato',
+  data: JSON.stringify({
+    items: {
+      1: {
+        rarity: 'rare',
+        mods: { explicit: { SpellDamageOnWeapon5: { 'spell_damage_+%': 70 } } },
+      },
+      2: {
+        rarity: 'unique',
+        unique: 'FourUniqueHelmetInt6',
+        mods: { explicit: { UniqueIncreasedMana12: { base_maximum_mana: 100 } } },
+      },
+      3: { rarity: 'rare', mods: { explicit: { NoSuchMod: { x: 1 } } } },
+    },
+    profiles: [
+      {
+        name: 'Endgame',
+        ascendancy: 'Witch3',
+        skills: { steps: [] },
+        passives: { variants: [{ name: 'Endgame', history: [{ add: [10, 20, 30] }, { remove: [20] }, { add: [40, { id: 50, set: 1 }, { id: 60, set: 2 }] }] }] },
+        equipment: { variants: [{ name: 'Endgame', items: { Weapon: 1, Helm: 2, Gloves: 3 } }] },
+      },
+    ],
+  }),
+});
+same(newer.stages[0].tree?.nodes, [10, 30, 40, 50, 60], 'Maxroll: árvore em passos add/remove');
+same([newer.stages[0].tree?.set1, newer.stages[0].tree?.set2], [[50], [60]], 'Maxroll: pontos dos conjuntos de arma 1 e 2');
+const pobSets = pobFollowSets();
+same(pobSets, [21, 21], 'PoB: pontos dos conjuntos de arma 1 e 2 chegam na build seguida e no Alt+T');
+same(
+  newer.stages[0].items.map((i) => [i.slot, i.name, i.base, i.mods]),
+  [
+    ['weapon', '', '', ['70% increased Spell Damage']],
+    ['helmet', "Atziri's Disdain", 'Gold Circlet', ['+100 to maximum Mana']],
+  ],
+  'Maxroll: raro sem nome com afixos, único pelo id; item sem afixo conhecido fica fora',
+);
+same(newer.className, 'Witch', 'Maxroll: classe do formato novo');
+const oddItems = (items, map) =>
+  maxroll.buildFromMaxrollPlanner({
+    name: 'x',
+    data: JSON.stringify({
+      items,
+      profiles: [{ name: 'E', skills: { steps: [] }, passives: { variants: [{ name: 'E', history: [1] }] }, equipment: { variants: [{ name: 'E', items: map }] } }],
+    }),
+  }).stages[0].items;
+same(oddItems({}, { Helm: 'constructor' }), [], 'Maxroll: id de item estranho não vira item');
+same(
+  oddItems({ 1: { rarity: 'rare', mods: { explicit: { UniqueFireResist22: { x: -20 }, ReducedBleedDuration1: { y: -38 } } } } }, { Helm: 1 })[0].mods,
+  ['-20% to Fire Resistance', '38% reduced Duration of Bleeding on You'],
+  'Maxroll: valor negativo mantém o sinal; "reduced" fica positivo',
+);
 same(
   await codeOf(() => maxroll.buildFromMaxrollPlanner({ data: '{oops' })),
   'invalid',
@@ -760,6 +815,15 @@ try {
   ok(!fs.readdirSync(tmp).some((f) => f.endsWith('.tmp')), 'sem arquivo temporário sobrando');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+function pobFollowSets() {
+  const xml = fs.readFileSync(new URL('./fixtures/follow/pob-zahduk.xml', import.meta.url), 'utf8');
+  const b = require('../main/src/follow/pob-follow.cjs').buildFromPobXml(xml, { id: 'w' });
+  const kept = store.cleanBuild(b);
+  const tree = kept.stages.find((s) => s.tree)?.tree;
+  const alt = require('../main/src/follow/follow-pob.cjs').toBuildData(kept, 0, (n) => `Etapa ${n}`).treeSpecs[0];
+  return tree?.set1?.length === alt?.set1?.length && tree?.set2?.length === alt?.set2?.length ? [tree?.set1?.length, tree?.set2?.length] : ['diferente', alt?.set1?.length];
 }
 
 console.log(

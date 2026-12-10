@@ -111,6 +111,9 @@ same(sc.origin, { x: 1000, y: 2000 }, 'origem no início da classe');
 const asc = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 6], [2]), 'Pathfinder', sceneMod.ascendancyStartOf(toy, 'Pathfinder'));
 same(asc.nodes.map((n) => `${n.id}:${n.state}`), ['6:added'], 'vista da ascensão só com a ascensão');
 same(sceneMod.buildScene(toy, diffMod.diffSpecs([2, 6], []), null, null).nodes.map((n) => n.id), [2], 'ascensão fora da árvore principal');
+const sets = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, 1, { set1: [3], set2: [4, 5] });
+same(sets.nodes.map((n) => `${n.id}:${n.set}`).sort(), ['1:0', '2:0', '3:1', '4:2', '5:0'], 'conjuntos de arma: 3 no 1, 4 no 2, removido sem conjunto');
+same(sets.edges.map((e) => `${e.state}:${e.set}`).sort(), ['added:1', 'added:1', 'kept:0', 'removed:0'], 'linhas de um ponto do conjunto levam a cor dele');
 
 const real = pob2.treeJson('', '0_5');
 if (!real.ok) {

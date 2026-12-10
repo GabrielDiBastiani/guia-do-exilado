@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output, signal, viewChild } from '@angular/core';
 import { DataService } from '../../background/data.service';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
@@ -34,11 +34,8 @@ export class FollowPageComponent {
   private readonly importBox = viewChild<FollowImportComponent>('side');
   protected readonly confirmStop = signal(false);
 
-  // Opens on the stage of the character's level; a click picks another until the level moves it again.
-  protected readonly selected = linkedSignal({
-    source: () => `${this.follow.build()?.id}:${this.follow.build()?.importedAt}:${this.follow.current()}`,
-    computation: () => Math.max(0, this.follow.current()),
-  });
+  // Shared with Alt+B and Alt+T: the level's stage, or the one picked here or with Q/E on the card.
+  protected readonly selected = computed(() => Math.max(0, this.follow.viewed()));
   protected readonly build = this.follow.build;
   protected readonly stage = computed(() => this.build()?.stages[this.selected()] ?? null);
   protected readonly prev = computed(() => previousStage(this.build()?.stages ?? [], this.selected()));
@@ -86,7 +83,7 @@ export class FollowPageComponent {
   });
 
   protected pick(i: number): void {
-    this.selected.set(i);
+    this.follow.viewed.set(i);
   }
 
   protected setSkip(e: { id: string; skipped: boolean }): void {

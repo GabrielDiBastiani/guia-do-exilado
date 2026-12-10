@@ -9,10 +9,38 @@ const CATALOG_FILES = [
   path.join(ROOT, 'dist', 'guia-do-exilado', 'browser', 'data', 'gem-catalog.json'),
   path.join(ROOT, 'renderer', 'public', 'data', 'gem-catalog.json'),
 ];
+const ITEM_CATALOG_FILES = CATALOG_FILES.map((f) => path.join(path.dirname(f), 'item-catalog.json'));
 const MAX_NOTES_CHARS = 8000;
 const MAX_NODE_DEPTH = 40;
 
 let catalog = null;
+let itemCatalog = null;
+
+// Unique names and mod text by game id (Maxroll), generated from Path of Building by npm run items:catalog.
+function loadItemCatalog() {
+  if (itemCatalog) return itemCatalog;
+  itemCatalog = { uniques: {}, mods: {} };
+  for (const file of ITEM_CATALOG_FILES) {
+    try {
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      itemCatalog = { uniques: data.uniques || {}, mods: data.mods || {} };
+      break;
+    } catch {
+      continue;
+    }
+  }
+  return itemCatalog;
+}
+
+function uniqueById(id) {
+  const u = loadItemCatalog().uniques;
+  return Object.hasOwn(u, String(id || '')) ? u[id] : null;
+}
+
+function modLinesById(id) {
+  const m = loadItemCatalog().mods;
+  return Object.hasOwn(m, String(id || '')) ? m[id] : null;
+}
 
 function loadCatalog() {
   if (catalog) return catalog;
@@ -125,6 +153,8 @@ function joinNotes(parts) {
 Object.assign(exports, {
   gemBySlug,
   gemById,
+  uniqueById,
+  modLinesById,
   humanizeSlug,
   humanizeGameId,
   richText,

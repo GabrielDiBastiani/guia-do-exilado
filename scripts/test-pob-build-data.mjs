@@ -40,7 +40,7 @@ same(bd.parseSkillSets('<PathOfBuilding2></PathOfBuilding2>'), [], 'build sem ge
 const specs = bd.parseTreeSpecs(xml);
 same(specs, [
   { id: 1, title: 'Leveling', active: false, treeVersion: '0_4', classId: 2, ascendClassId: 1, nodes: [100, 200, 300] },
-  { id: 2, title: '', active: true, treeVersion: '0_5', classId: 2, ascendClassId: 2, nodes: [100, 200, 300, 400, 500] },
+  { id: 2, title: '', active: true, treeVersion: '0_5', classId: 2, ascendClassId: 2, nodes: [100, 200, 300, 400, 500], set1: [400] },
 ], 'árvores');
 same(bd.parseTreeSpecs('<PathOfBuilding2/>'), [], 'build sem árvore');
 

@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { findClientLogs, rankClientLogs } = require('../main/src/host-files/poe-paths.cjs');
-const { LogWatcher } = require('../main/src/host-files/log-watcher.cjs');
+const { LogWatcher, parseLine } = require('../main/src/host-files/log-watcher.cjs');
 
 let checked = 0;
 let errors = 0;
@@ -150,6 +150,67 @@ await test('log watcher: a passing read error is not reported; a lasting one is,
     assert.equal(events.at(-1).ok, true);
   } finally {
     fs.promises.open = realOpen;
+    w.stop();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const LINE = (text) => `2026/12/10 10:00:00 1 2 [INFO Client 3] : ${text}`;
+
+test('level-up line in every game language', () => {
+  const cases = [
+    ['Zahduk (Witch) is now level 12', 12, 'Witch'],
+    ['Zahduk (Bruxa) chegou ao nível 12', 12, 'Bruxa'],
+    ['Zahduk (Bruja) es ahora nivel 12', 12, 'Bruja'],
+    ['Zahduk (Hexe) ist jetzt Stufe 12', 12, 'Hexe'],
+    ['Zahduk (Sorcière) vient de passer au niveau 12.', 12, 'Sorcière'],
+    ['Zahduk (Ведьма) достигает 12 уровня', 12, 'Ведьма'],
+  ];
+  for (const [text, level, cls] of cases) {
+    const ev = parseLine(LINE(text));
+    assert.equal(ev?.type, 'level', text);
+    assert.equal(ev.level, level, text);
+    assert.equal(ev.className, cls, text);
+    assert.equal(ev.character, 'Zahduk', text);
+  }
+});
+
+test('a chat message quoting the level-up text is not a level-up', () => {
+  assert.equal(parseLine('2026/12/10 10:00:00 1 2 [INFO Client 3] #Fulano: Zahduk (Bruxa) chegou ao nível 99'), null);
+});
+
+test('death line in English and Portuguese (same format as the game log)', () => {
+  for (const text of ['Zahduk has been slain.', 'Zahduk morreu.']) {
+    const ev = parseLine(LINE(text));
+    assert.equal(ev?.type, 'death', text);
+    assert.equal(ev.character, text.split(' ')[0], text);
+  }
+});
+
+test('a chat message ending in the death text is not a death', () => {
+  assert.equal(parseLine(LINE('#Fulano: o chefe morreu.')), null);
+  assert.equal(parseLine(LINE('@From Fulano: you has been slain.')), null);
+});
+
+await test('Portuguese client in D:\\Jogos: the log is found and the level is read', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-pt-'));
+  const game = path.join(root, 'Jogos', 'Path of Exile 2');
+  fs.mkdirSync(path.join(game, 'logs'), { recursive: true });
+  const file = path.join(game, 'logs', 'Client.txt');
+  fs.writeFileSync(file, [AREA('g1_1'), LINE('Zahduk (Bruxa) chegou ao nível 2'), AREA('g1_2'), LINE('Zahduk (Bruxa) chegou ao nível 3')].join('\n') + '\n');
+  const events = [];
+  const w = new LogWatcher((ev) => events.push(ev));
+  try {
+    const found = await findClientLogs([game]);
+    assert.equal(found[0]?.file, file);
+    w.start(found[0].file);
+    await sleep(100);
+    const levels = events.filter((e) => e.type === 'level').map((e) => e.level);
+    assert.equal(levels.at(-1), 3);
+    fs.appendFileSync(file, LINE('Zahduk (Bruxa) chegou ao nível 4') + '\n');
+    await w.poll();
+    assert.equal(events.at(-1).level, 4);
+  } finally {
     w.stop();
     fs.rmSync(root, { recursive: true, force: true });
   }

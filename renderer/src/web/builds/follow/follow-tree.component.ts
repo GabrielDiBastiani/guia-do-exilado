@@ -55,7 +55,15 @@ const DEMO_VERSION = 'demo';
         <span class="muted">{{ (asc() === 1 ? 'follow.tree.asc.one' : 'follow.tree.asc') | t: { n: asc() } }}</span>
       }
       @if (state().kind === 'ready') {
-        <span class="legend"><i class="dot kept"></i>{{ 'follow.tree.kept' | t }} <i class="dot new"></i>{{ 'follow.tree.new' | t }}</span>
+        <span class="legend">
+          <i class="dot kept"></i>{{ 'follow.tree.kept' | t }} <i class="dot new"></i>{{ 'follow.tree.new' | t }}
+          @if (set1().size) {
+            <i class="dot set1"></i>{{ 'follow.tree.set1' | t }}
+          }
+          @if (set2().size) {
+            <i class="dot set2"></i>{{ 'follow.tree.set2' | t }}
+          }
+        </span>
       }
     </div>
     @if (state().kind === 'loading') {
@@ -86,6 +94,8 @@ export class FollowTreeComponent {
 
   private readonly nodes = computed(() => new Set(this.tree().nodes));
   private readonly before = computed(() => new Set(this.prevTree()?.nodes ?? []));
+  protected readonly set1 = computed(() => new Set(this.tree().set1 ?? []));
+  protected readonly set2 = computed(() => new Set(this.tree().set2 ?? []));
   private readonly loaded = computed(() => {
     const s = this.state();
     return s.kind === 'ready' ? s.tree : null;
@@ -123,7 +133,7 @@ export class FollowTreeComponent {
       const w = this.width() || box.clientWidth;
       const t = this.tree();
       const cls = tree.classes.find((c) => c.id === t.classId);
-      this.frame = paintStageTree(cv, w, box.clientHeight, { tree, nodes: this.nodes(), before: this.before(), startNode: cls?.startNode ?? null }, this.view());
+      this.frame = paintStageTree(cv, w, box.clientHeight, { tree, nodes: this.nodes(), before: this.before(), startNode: cls?.startNode ?? null, set1: this.set1(), set2: this.set2() }, this.view());
     });
   }
 

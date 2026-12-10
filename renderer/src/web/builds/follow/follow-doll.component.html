@@ -10,11 +10,14 @@
     type="button"
     class="slot"
     [class.new]="v.isNew"
-    [class.on]="picked() === v.slot"
+    [class.on]="tip()?.slot === v.slot"
     [style.grid-area]="v.area || null"
-    [attr.aria-pressed]="picked() === v.slot"
-    [title]="v.item.name"
-    (click)="pick(v.slot)"
+    [attr.aria-describedby]="tip()?.slot === v.slot ? 'follow-item-tip' : null"
+    (mouseenter)="showTip(v, $event)"
+    (mouseleave)="hideTip()"
+    (focus)="showTip(v, $event)"
+    (blur)="hideTip()"
+    (keydown.escape)="hideTip()"
   >
     <span class="art" aria-hidden="true">
       @if (v.icon) {
@@ -24,7 +27,7 @@
       }
     </span>
     <span class="sn">{{ v.label | t }}</span>
-    <span class="in" [class]="'in r-' + v.rarity">{{ v.item.name }}</span>
+    <span class="in" [class]="'in r-' + v.rarity">{{ v.name }}</span>
   </button>
 </ng-template>
 
@@ -48,29 +51,9 @@
   </div>
 }
 
-@if (detail(); as d) {
-  <div class="detail" role="region" [attr.aria-label]="d.item.name">
-    <b [class]="'r-' + d.rarity">{{ d.item.name }}</b>
-    @if (d.item.base && d.item.base !== d.item.name) {
-      <span class="base">{{ d.item.base }}</span>
-    }
-    @if (implicits(d.item).length) {
-      <ul class="imp">
-        @for (m of implicits(d.item); track $index) {
-          <li>{{ m }}</li>
-        }
-      </ul>
-    }
-    @if (explicits(d.item).length) {
-      <ul class="mods">
-        @for (m of explicits(d.item); track $index) {
-          <li>{{ m }}</li>
-        }
-      </ul>
-    } @else if (!implicits(d.item).length) {
-      <p class="hint">{{ 'follow.items.noMods' | t }}</p>
-    }
+@if (tipItem(); as ti) {
+  <div #tipEl id="follow-item-tip" class="tip-pop" role="tooltip" popover="manual" [style.left.px]="tip()?.left" [style.top.px]="tip()?.top">
+    <app-item-box [tip]="ti" />
   </div>
-} @else {
-  <p class="hint">{{ 'follow.items.hint' | t }}</p>
 }
+<p class="hint">{{ 'follow.items.hint' | t }}</p>

@@ -6,6 +6,9 @@ export interface TreeStagePaint {
   nodes: ReadonlySet<number>;
   before: ReadonlySet<number>;
   startNode: number | null;
+  // Points that only count with weapon set 1 or 2.
+  set1?: ReadonlySet<number>;
+  set2?: ReadonlySet<number>;
 }
 
 const GREY_LINE = '#2e2a24';
@@ -13,6 +16,9 @@ const GREY_NODE = '#3a342c';
 const KEPT = '#e4ded3';
 const ADDED = '#ff9b4a';
 const START = '#e8b04a';
+// Weapon set 1 red and set 2 green, as in the game and in Path of Building.
+const SET1 = '#e5484d';
+const SET2 = '#45d483';
 // Tree units around the stage's points, so a small stage is not zoomed in too far.
 const MIN_SPAN = 5000;
 const PAD = 0.12;
@@ -127,6 +133,9 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
   const grey = new Path2D();
   const kept = new Path2D();
   const added = new Path2D();
+  const set1 = new Path2D();
+  const set2 = new Path2D();
+  const setOf = (id: number) => (p.set1?.has(id) ? 1 : p.set2?.has(id) ? 2 : 0);
   const nodes = Object.values(p.tree.nodes);
   const pos = new Map<number, Point>();
   // The class start counts as taken before: its first line is new only when the point it reaches is.
@@ -147,7 +156,8 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
       const seg = connector(p.tree, n, to, c.orbit);
       if (!seg) continue;
       const both = taken.has(n.id) && taken.has(c.id);
-      addSegment(!both ? grey : wasBefore(n.id) && wasBefore(c.id) ? kept : added, seg);
+      const set = both ? setOf(n.id) || setOf(c.id) : 0;
+      addSegment(!both ? grey : set === 1 ? set1 : set === 2 ? set2 : wasBefore(n.id) && wasBefore(c.id) ? kept : added, seg);
     }
   }
   ctx.strokeStyle = GREY_LINE;
@@ -156,6 +166,8 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
   for (const [path, color] of [
     [kept, KEPT],
     [added, ADDED],
+    [set1, SET1],
+    [set2, SET2],
   ] as const) {
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
     ctx.lineWidth = Math.max(px(4.5), LINE_WIDTH * 2);
@@ -186,10 +198,13 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
       continue;
     }
     ctx.arc(at.x, at.y, Math.max(px(kind === 'normal' ? 3 : 4.5), r), 0, Math.PI * 2);
-    ctx.fillStyle = p.before.has(n.id) ? KEPT : ADDED;
+    const set = setOf(n.id);
+    ctx.fillStyle = set === 1 ? SET1 : set === 2 ? SET2 : p.before.has(n.id) ? KEPT : ADDED;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
-    ctx.lineWidth = px(1);
+    // A weapon set point new in this stage keeps the orange "new" ring.
+    const freshSet = set && !p.before.has(n.id);
+    ctx.strokeStyle = freshSet ? ADDED : 'rgba(0, 0, 0, 0.75)';
+    ctx.lineWidth = px(freshSet ? 2 : 1);
     ctx.stroke();
   }
   return f;

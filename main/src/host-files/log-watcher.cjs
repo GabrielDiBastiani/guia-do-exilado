@@ -10,9 +10,22 @@ const FAILS_TO_REPORT = 6;
 
 // Anchored on the "] " of system lines, so a chat message quoting the same text does not count.
 const RE_AREA = /\] Generating level (\d+) area "([^"]+)"(?: with seed (\d+))?/;
-const RE_LEVEL = /\] : (.+?) \(([^)]+)\) is now level (\d+)/;
+// The level-up line follows the game language; the area line is always in English.
+const LEVEL_TAILS = [
+  ' is now level (\\d+)',
+  ' chegou ao nível (\\d+)',
+  ' es ahora nivel (\\d+)',
+  ' ist jetzt Stufe (\\d+)',
+  ' vient de passer au niveau (\\d+)',
+  ' достигает (\\d+) уровня',
+  'は現在レベル(\\d+)です',
+  '의 레벨이 (\\d+)이\\(가\\) 되었습니다',
+  ' 現在等級 (\\d+)',
+];
+const RE_LEVEL = new RegExp(`\\] : (.+?) \\(([^)]+)\\)(?:${LEVEL_TAILS.join('|')})`);
 // Login screen, game start (log opening) and character death lines.
-const RE_DEATH = /] : (.+?) (?:has been slain|has committed suicide).?$/;
+// Character names have no spaces or colons, so a chat line ("#Name: ... morreu.") never matches.
+const RE_DEATH = /] : ([^\s:]+) (?:has been slain|has committed suicide|morreu)\.?$/;
 const RE_LOGIN = /\] connected to [^ ]*\.login\.|^[\d/: ]*\*{5} LOG FILE OPENING/i;
 const RE_TIME = /^(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})/;
 
@@ -30,7 +43,10 @@ function parseLine(line) {
     return { type: 'area', areaId, areaLevel: Number(m[1]), seed: m[3] || null, time };
   }
   m = RE_LEVEL.exec(line);
-  if (m) return { type: 'level', character: m[1].trim(), className: m[2].trim(), level: Number(m[3]), time };
+  if (m) {
+    const level = Number(m.slice(3).find((g) => g != null));
+    return { type: 'level', character: m[1].trim(), className: m[2].trim(), level, time };
+  }
   m = RE_DEATH.exec(line);
   if (m) return { type: 'death', character: m[1].trim(), time };
   if (RE_LOGIN.test(line)) return { type: 'login', time };
@@ -177,4 +193,4 @@ class LogWatcher {
   }
 }
 
-module.exports = { LogWatcher };
+module.exports = { LogWatcher, parseLine };

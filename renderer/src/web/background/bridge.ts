@@ -235,6 +235,7 @@ function browserFallback(): ExiladoBridge {
         onChanged: () => () => {},
         publish: () => {},
         notify: () => {},
+        onViewed: () => () => {},
         onState: () => () => {},
         size: () => {},
         close: () => {},

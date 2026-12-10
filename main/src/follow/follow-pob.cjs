@@ -63,6 +63,8 @@ function toBuildData(build, current, stageName) {
     classId: Number.isInteger(s.tree.classId) ? s.tree.classId : 0,
     ascendClassId: Number.isInteger(s.tree.ascendClassId) ? s.tree.ascendClassId : 0,
     nodes: s.tree.nodes,
+    ...(s.tree.set1 ? { set1: s.tree.set1 } : {}),
+    ...(s.tree.set2 ? { set2: s.tree.set2 } : {}),
   }));
   return {
     profileId: build.id,

@@ -3,6 +3,7 @@ import { ConfigService } from '../background/config.service';
 import { TPipe } from '../i18n/i18n';
 import type { AppConfig } from '../background/models';
 import { singleKeyName } from './key-label';
+import { assignHotkey } from './hotkey-swap';
 
 export type HotkeyName = keyof AppConfig['hotkeys'];
 
@@ -53,19 +54,11 @@ export class HotkeyFieldComponent {
     if (this.single()) {
       const key = ev.ctrlKey || ev.altKey || ev.shiftKey ? '' : singleKeyName(ev);
       if (!key) return;
-      // One key = one action inside the same overlay: another action of the group holding this key loses it.
-      const group = name.startsWith('gem') ? 'gem' : name.startsWith('tree') ? 'tree' : '';
-      const hotkeys = this.cfg.config().hotkeys as unknown as Record<string, string>;
-      const cleared = Object.fromEntries(
-        Object.entries(hotkeys)
-          .filter(([k, v]) => group && k !== name && k.startsWith(group) && v === key)
-          .map(([k]) => [k, '']),
-      );
-      this.cfg.patch('hotkeys', { ...cleared, [name]: key } as never);
+      this.assign(key);
       return;
     }
     if (ev.key === 'CapsLock') {
-      this.cfg.patch('hotkeys', { [name]: 'Capslock' } as never);
+      this.assign('Capslock');
       return;
     }
     let key = ev.key.length === 1 ? ev.key.toUpperCase() : ev.key;
@@ -77,6 +70,11 @@ export class HotkeyFieldComponent {
     const combo = [...mods, key].join('+');
     // Shift+letter would eat capitals in chat; the others are the keys the app itself sends to the game.
     if ((mods.length === 1 && mods[0] === 'Shift' && key.length === 1) || RESERVED.has(combo)) return;
-    this.cfg.patch('hotkeys', { [name]: combo } as never);
+    this.assign(combo);
+  }
+
+  private assign(key: string): void {
+    const hotkeys = this.cfg.config().hotkeys as unknown as Record<string, string>;
+    this.cfg.patch('hotkeys', assignHotkey(hotkeys, this.name(), key) as never);
   }
 }

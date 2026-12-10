@@ -59,6 +59,8 @@ function folderList(libs, driveList) {
     folders.push(path.join(d, 'Program Files', 'Grinding Gear Games', 'Path of Exile 2'));
     folders.push(path.join(d, 'Grinding Gear Games', 'Path of Exile 2'));
     folders.push(path.join(d, 'Games', 'Path of Exile 2'));
+    folders.push(path.join(d, 'Jogos', 'Path of Exile 2'));
+    folders.push(path.join(d, 'Jogos', 'Grinding Gear Games', 'Path of Exile 2'));
     folders.push(path.join(d, 'Program Files', 'Epic Games', 'PathOfExile2'));
     folders.push(path.join(d, 'Epic Games', 'PathOfExile2'));
   }

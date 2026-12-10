@@ -129,12 +129,16 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     const asc = this.ascView() ? this.ascendancy() : null;
     if (this.ascView() && !asc) return null;
     const origin = asc ? ascendancyStartOf(t, asc) : (classOf(t.classes, s.classId)?.startNode ?? null);
-    return buildScene(t, diff, asc, origin);
+    return buildScene(t, diff, asc, origin, { set1: s.set1, set2: s.set2 });
   });
 
   protected readonly counts = computed(() => {
-    const c = { added: 0, kept: 0, removed: 0 };
-    for (const n of this.scene()?.nodes ?? []) if (n.kind !== 'start') c[n.state]++;
+    const c = { added: 0, kept: 0, removed: 0, set1: 0, set2: 0 };
+    for (const n of this.scene()?.nodes ?? []) {
+      if (n.kind === 'start') continue;
+      c[n.state]++;
+      if (n.set) c[n.set === 1 ? 'set1' : 'set2']++;
+    }
     return c;
   });
 
