@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { bridge } from './bridge';
+import { acceptLevel } from './character-pick';
 import { ConfigService } from './config.service';
 import type { EnvInfo, LogAreaEvent, LogEvent, LogLevelEvent } from './models';
 
@@ -44,6 +45,8 @@ export class LogWatcherService {
 
   private started = false;
   private seeded = false;
+  private afterLogin = false;
+  private readonly levelsSinceLogin = new Map<string, number>();
   private cfg = inject(ConfigService);
 
   start(): void {
@@ -71,9 +74,10 @@ export class LogWatcherService {
         if (!ev.initial) this.areaEntered$.next(ev);
         break;
       case 'level':
-        // No character set: follow the first seen and ignore party; a new one (level ≤ 2) takes over; a seeded level never blocks a real one.
-        if (!this.seeded && !this.cfg.config().log.character && this.character() && ev.character !== this.character() && ev.level > 2 && !ev.initial) break;
+        if (!this.pickLevel(ev)) break;
         this.seeded = false;
+        this.afterLogin = false;
+        this.levelsSinceLogin.clear();
         this.character.set(ev.character);
         this.className.set(ev.className);
         this.level.set(ev.level);
@@ -85,9 +89,28 @@ export class LogWatcherService {
         if (!ev.initial && (this.seeded || !this.character() || ev.character === this.character())) this.death$.next();
         break;
       case 'login':
+        this.afterLogin = true;
+        this.levelsSinceLogin.clear();
         this.login$.next();
         break;
     }
+  }
+
+  private pickLevel(ev: LogLevelEvent): boolean {
+    // Only level-ups in a row count: another name leveling in between starts over.
+    if ([...this.levelsSinceLogin.keys()].some((name) => name !== ev.character)) this.levelsSinceLogin.clear();
+    const times = (this.levelsSinceLogin.get(ev.character) ?? 0) + 1;
+    if (this.afterLogin) this.levelsSinceLogin.set(ev.character, times);
+    return acceptLevel(
+      {
+        current: this.character(),
+        seeded: this.seeded,
+        configured: !!this.cfg.config().log.character?.trim(),
+        afterLogin: this.afterLogin,
+        timesSinceLogin: times,
+      },
+      ev,
+    );
   }
 
   // The log only has level lines on level-up, so show the last known level until it does.

@@ -4,6 +4,7 @@ const { app, ipcMain, clipboard, shell } = require('electron');
 const fs = require('node:fs');
 const shared = require('./shared.cjs');
 const { tr } = require('./lang.cjs');
+const { itemLogFile } = require('./item-log.cjs');
 const { applyZoom, hudSize, appZoom } = require('../windowing/zoom.cjs');
 const logSession = require('../host-files/log-session.cjs');
 const obsMirror = require('../server/obs-mirror.cjs');
@@ -143,6 +144,12 @@ function registerAppIpc() {
   ipcMain.handle('shell:openExports', () => {
     fs.mkdirSync(exportsDir(), { recursive: true });
     return shell.openPath(exportsDir());
+  });
+  ipcMain.handle('shell:openItemLog', () => {
+    const file = itemLogFile();
+    if (fs.existsSync(file)) shell.showItemInFolder(file);
+    else void shell.openPath(path.dirname(file));
+    return true;
   });
   ipcMain.handle('shell:openExternal', (_e, url) => {
     if (typeof url === 'string' && /^https:\/\//.test(url)) shell.openExternal(url);

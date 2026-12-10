@@ -5,6 +5,7 @@ const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { looksLikeItem } = require('../app/item-text.cjs');
 const { routeItem } = require('../app/item-route.cjs');
+const { logItem } = require('../app/item-log.cjs');
 const compareWindow = require('../windowing/compare-window.cjs');
 const itemWindow = require('../windowing/item-window.cjs');
 const overlays = require('../windowing/overlays.cjs');
@@ -142,6 +143,7 @@ async function clipboardTickInner() {
       const ok = fg.poeFocused || copyRequested(fg) || Date.now() < shared.forceShowUntil || !!process.env.GDE_SNAPSHOT_DIR;
       dlog('item copiado', { ok, poeFocused: fg.poeFocused, cls: fg.className, firstLine: text.split(/\r?\n/)[0] });
       if (ok && fg.poeFocused) detectGameLanguage(text);
+      if (ok) logItem(text);
       if (ok) {
         const pend = priceWindow.takePendingPrice();
         if (pend && Date.now() < pend.until) {

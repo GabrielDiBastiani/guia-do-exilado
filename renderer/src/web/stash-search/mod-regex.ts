@@ -51,6 +51,16 @@ export function statLines(data: RegexModData): StatLine[] {
   return [...out.values()];
 }
 
+/** Every equipment modifier on top of the chosen class (its own come first and keep their prefix/suffix side); bases stay the class's. */
+export function mergeModData(own: RegexModData, others: readonly RegexModData[]): RegexModData {
+  const uniq = (lang: ModLang) => [...new Set([own, ...others].flatMap((d) => d.extra[lang]))];
+  return {
+    ...own,
+    mods: [...own.mods, ...others.filter((d) => d !== own).flatMap((d) => d.mods)],
+    extra: { en: uniq('en'), pt: uniq('pt') },
+  };
+}
+
 // Lines every item shows: a token must not hit them.
 const COMMON: Record<ModLang, string[]> = {
   en: ['item class: #', 'rarity: normal', 'rarity: magic', 'rarity: rare', 'item level: #', 'requires: level #', 'quality: +#%', 'corrupted', 'unidentified', 'sockets: s', 'can be used in a map device', 'take this item to the relic altar'],

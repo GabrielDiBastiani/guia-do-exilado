@@ -758,6 +758,7 @@ export interface ExiladoBridge {
   files: {
     saveExport(fileName: string, content: string): Promise<string>;
     openExports(): Promise<string>;
+    openItemLog(): Promise<boolean>;
     openExternal(url: string): Promise<boolean>;
   };
   channel: {

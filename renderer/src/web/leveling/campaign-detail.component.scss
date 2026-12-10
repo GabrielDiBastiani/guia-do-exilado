@@ -201,8 +201,17 @@
   margin-bottom: 6px;
 }
 
+// Row layout: the item art is taller than the text, so inline it pushed the reward name above the line.
+.optionals li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+}
+
+// Flex, not block: a block keeps a text line's descender gap under the icons and lifts them.
 .optionals .opt-rw {
-  margin-left: 10px;
+  display: flex;
 }
 
 .notes {

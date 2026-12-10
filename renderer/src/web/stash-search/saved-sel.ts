@@ -42,6 +42,7 @@ function cleanModSel(v: unknown): SavedModSel | undefined {
     mode: mode === 'all' || mode === 'affix' ? mode : 'any',
     minUses: num(o['minUses'], 100),
     minItemLevel: num(o['minItemLevel'], 100),
+    allMods: o['allMods'] === true,
   };
 }
 
