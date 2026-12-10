@@ -8,6 +8,8 @@ const RE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RE_LOCALE = /^[a-z]{2}(?:-[a-z]{2})?$/i;
 const MAX_SEGMENT_CHARS = 100;
+// Mobalytics build names come from the title and can be long.
+const RE_SLUG = new RegExp(`^[A-Za-z0-9_-]{1,${MAX_SEGMENT_CHARS}}$`);
 
 // Every host the importers may contact, without "www.".
 const HOSTS = Object.freeze({
@@ -132,17 +134,19 @@ function maxrollPlanner(seg) {
 function mobalytics(seg) {
   const s = seg[0] !== 'poe-2' && RE_LOCALE.test(seg[0] || '') ? seg.slice(1) : seg;
   if (s[0] !== 'poe-2') return null;
-  if (s[1] === 'builds' && s.length === 3 && RE_ID.test(s[2]))
+  if (s[1] === 'builds' && s.length === 3 && RE_SLUG.test(s[2]))
     return {
       kind: 'mobalytics-build',
       slug: s[2],
       url: `https://mobalytics.gg/poe-2/builds/${s[2]}`,
     };
-  if (s[1] === 'profile' && s[3] === 'builds' && s.length === 5 && RE_UUID.test(s[4])) {
+  // Profile builds are linked by id (uuid) or by a readable name ("1-0-cyclone-knight-...").
+  if (s[1] === 'profile' && s[3] === 'builds' && s.length === 5 && RE_SLUG.test(s[4])) {
+    const id = s[4].toLowerCase();
     return {
       kind: 'mobalytics-profile',
-      uuid: s[4].toLowerCase(),
-      url: `https://mobalytics.gg/poe-2/profile/${enc(s[2])}/builds/${s[4].toLowerCase()}`,
+      uuid: RE_UUID.test(id) ? id : '',
+      url: `https://mobalytics.gg/poe-2/profile/${enc(s[2])}/builds/${id}`,
     };
   }
   return null;

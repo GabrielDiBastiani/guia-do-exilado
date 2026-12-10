@@ -2,7 +2,7 @@ import type { StatFilter } from './interfaces';
 import { bounds, lineText, typesFor, value, withRange } from './util';
 import { CLASS_TO_CATEGORY, canonicalClass } from './item-classes';
 import type { ParsedItem } from '../../../parser/item-parser';
-import { type PriceDataService, normalizeStat } from '../trade/price-data.service';
+import type { PriceDataService } from '../trade/price-data.service';
 
 export function createStatFilters(item: ParsedItem, data: PriceDataService, range: number, isWaystone: boolean): { stats: StatFilter[]; unmatched: string[] } {
   const isUnique = item.rarity === 'Unique';
@@ -15,7 +15,6 @@ export function createStatFilters(item: ParsedItem, data: PriceDataService, rang
   for (const mod of item.unidentified ? [] : item.mods) {
     for (const parts of mod.lines) {
       const text = lineText(parts);
-      const { key, values } = normalizeStat(text);
       // Tablet: "8 uses remaining" becomes the pseudo "# uses remaining (Tablets)"; the "Empowers the Map Boss" line does not set the price.
       if (item.itemClass === 'Tablets') {
         const uses = /^(\d+) uses? remaining$/i.exec(text);
@@ -32,11 +31,12 @@ export function createStatFilters(item: ParsedItem, data: PriceDataService, rang
         stats.push({ key: 'opt:' + text, kind: 'stat', tradeId: opt.id, tag: opt.type as StatFilter['tag'], text, value: null, option: opt.option, enabled: opt.type === 'enchant', min: null, max: null });
         continue;
       }
-      const hit = data.statId(key, typesFor(mod));
-      if (!hit) {
+      const match = data.matchStat(text, typesFor(mod));
+      if (!match) {
         unmatched.push(text);
         continue;
       }
+      const { hit, key, values } = match;
       // Repeated line without a number (e.g. two "Legacy of Silver" on Mageblood): a single filter.
       if (values.length === 0 && stats.some((x) => x.tradeId === hit.id)) continue;
       const v = value(values);

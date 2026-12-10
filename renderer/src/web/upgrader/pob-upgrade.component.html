@@ -319,7 +319,9 @@
                 @if (item.card.explicit_mods.length) {
                   <div class="i-sec mods">
                     @for (m of item.card.explicit_mods; track $index) {
-                      <div class="mod" [class.fractured]="m.fractured" [class.desecrated]="m.desecrated" [class.crafted]="m.crafted">{{ m.text }}</div>
+                      <div class="mod" [class.fractured]="m.fractured" [class.desecrated]="m.desecrated" [class.crafted]="m.crafted">
+                        {{ m.text }}@if (m.tier) {<span class="tier" [class.s]="m.tier.startsWith('S')">{{ m.tier }}</span>}
+                      </div>
                     }
                   </div>
                 }

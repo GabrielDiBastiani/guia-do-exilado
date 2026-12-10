@@ -123,6 +123,24 @@ same(
   ['mobalytics-profile', '707d6652-763e-4acb-9ae6-dc97e934a596'],
   'build de perfil do Mobalytics',
 );
+const profSlug = input.classifyInput(
+  'https://mobalytics.gg/poe-2/profile/tesdey/builds/1-0-cyclone-knight-blood-and-sand-duelist-starter',
+);
+same(
+  [profSlug.kind, profSlug.uuid, profSlug.url],
+  [
+    'mobalytics-profile',
+    '',
+    'https://mobalytics.gg/poe-2/profile/tesdey/builds/1-0-cyclone-knight-blood-and-sand-duelist-starter',
+  ],
+  'build de perfil do Mobalytics pelo nome',
+);
+const longSlug = 'a'.repeat(92);
+same(
+  [kind(`https://mobalytics.gg/poe-2/builds/${longSlug}`), kind(`https://mobalytics.gg/poe-2/profile/x/builds/${longSlug}`)],
+  ['mobalytics-build', 'mobalytics-profile'],
+  'Mobalytics: nome longo (92 letras)',
+);
 const refused = [
   'https://evil.com/pob/abc',
   'https://pobb.in.evil.com/abc',
@@ -135,7 +153,7 @@ const refused = [
   'https://pobb.in:8443/abc',
   'https://pobb.in/',
   'https://pobb.in/a/b/c',
-  'https://mobalytics.gg/poe-2/profile/alguem/builds/nao-e-uuid',
+  'https://mobalytics.gg/poe-2/profile/alguem/builds/nome/extra',
   'https://maxroll.gg/d4/planner/abc',
   'https://poe.ninja/poe2/builds/vaal',
   'https://pobb.in/%2e%2e%2fetc',
@@ -412,6 +430,25 @@ same(
   mobalytics.findDocument(fixture('mobalytics-profile-iceshot.json'), 'outro-id'),
   null,
   'Mobalytics: documento de outra build não serve',
+);
+const cyclone = mobalytics.buildFromMobalyticsDoc(
+  mobalytics.findDocument(fixture('mobalytics-profile-slug-cyclone.json'), '', true),
+  { id: 'c', importedAt: 1 },
+);
+same(
+  [cyclone.name, cyclone.className, cyclone.ascendancy, cyclone.stages.map((s) => s.title)],
+  [
+    '[1.0] 🌪️Cyclone Knight🌪️ — Blood & Sand Duelist Starter',
+    'Duelist',
+    'Knight',
+    ['Early Campaign (Lv1–22)', 'Cyclone Knight (Lv22+)'],
+  ],
+  'Mobalytics perfil pelo nome: documento da página, não o de outra build',
+);
+same(
+  [cyclone.stages[1].groups[0].gems.map((g) => g.name), cyclone.stages[1].items.length, cyclone.stages[0].tree],
+  [['Cyclone', 'Rage I', 'Burgeon I', 'Close Combat I'], 3, null],
+  'Mobalytics perfil pelo nome: gemas, itens e árvore vazia',
 );
 const noVariants = {
   id: 'z',

@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { bridge } from '../../background/bridge';
+import { type StatIndex, findStat, statCandidates, tradeKey } from './stat-match';
 
 // Downloaded by the main process and kept on disk for 12 h.
 interface RawStat {
@@ -53,26 +54,17 @@ export interface StaticEntry {
 // Same for the item and the site.
 export function normalizeStat(text: string): { key: string; values: number[] } {
   const values: number[] = [];
-  const t = text
-    .replace(/[+-]?\d+(?:\.\d+)?/g, (m) => {
-      values.push(parseFloat(m));
-      return '#';
-    })
-    .replace(/\+#/g, '#')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
-  return { key: t, values };
-}
-
-function normalizeTrade(text: string): string {
-  return text.replace(/\+#/g, '#').replace(/\s+/g, ' ').trim().toLowerCase();
+  const t = text.replace(/[+-]?\d+(?:\.\d+)?/g, (m) => {
+    values.push(parseFloat(m));
+    return '#';
+  });
+  return { key: tradeKey(t), values };
 }
 
 @Injectable({ providedIn: 'root' })
 export class PriceDataService {
   readonly loaded = signal(false);
-  private statByKey = new Map<string, Map<string, { id: string; text: string }>>();
+  private statByKey: StatIndex = new Map();
   private staticByText = new Map<string, StaticEntry>();
   private localById = new Map<string, string>();
   private staticById = new Map<string, StaticEntry>();
@@ -95,13 +87,13 @@ export class PriceDataService {
     const locals: { type: string; base: string; id: string }[] = [];
     for (const g of r.data.stats as RawStatGroup[]) {
       for (const e of g.entries) {
-        const key = normalizeTrade(e.text);
+        const key = tradeKey(e.text);
         let m = this.statByKey.get(key);
         if (!m) this.statByKey.set(key, (m = new Map()));
         if (!m.has(g.id)) m.set(g.id, { id: e.id, text: e.text });
         // "#% increased Attack Speed (Local)": the version found on weapons (and armour for defences); the global one is on other items.
         const local = / \(local\)$/i.exec(e.text);
-        if (local) locals.push({ type: g.id, base: normalizeTrade(e.text.slice(0, local.index)), id: e.id });
+        if (local) locals.push({ type: g.id, base: tradeKey(e.text.slice(0, local.index)), id: e.id });
         if (e.option?.options?.length && e.text.includes('#')) {
           const [pre, post] = e.text.split('#');
           this.optionStats.push({ id: e.id, type: g.id, pre: pre.toLowerCase(), post: (post ?? '').toLowerCase(), options: new Map(e.option.options.map((o) => [o.text.toLowerCase().trim(), o.id])) });
@@ -134,19 +126,14 @@ export class PriceDataService {
   }
 
   statId(key: string, types: string[]): { id: string; text: string; type: string } | null {
-    // The site has "Has # Charm Slot" in singular; the item has "Has 2 Charm Slots": if not found, tries with each word in singular.
-    const words = key.split(' ');
-    const tries = [key];
-    words.forEach((w, i) => {
-      if (w.length > 3 && w.endsWith('s') && !w.includes('#')) tries.push([...words.slice(0, i), w.slice(0, -1), ...words.slice(i + 1)].join(' '));
-    });
-    for (const k of tries) {
-      const m = this.statByKey.get(k);
-      if (!m) continue;
-      for (const t of types) {
-        const hit = m.get(t);
-        if (hit) return { ...hit, type: t };
-      }
+    return findStat(this.statByKey, key, types);
+  }
+
+  // The item line as the site knows it: plain form first, then fixed numbers and the game's other wordings (see stat-match.ts).
+  matchStat(text: string, types: string[]): { hit: { id: string; text: string; type: string }; key: string; values: number[] } | null {
+    for (const c of statCandidates(text)) {
+      const hit = this.statId(c.key, types);
+      if (hit) return { hit, key: c.key, values: c.values };
     }
     return null;
   }

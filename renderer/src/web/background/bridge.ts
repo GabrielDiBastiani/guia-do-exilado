@@ -201,14 +201,16 @@ function browserFallback(): ExiladoBridge {
     follow: ((): ExiladoBridge['follow'] => {
       const OFF = 'gde-follow-demo-off';
       const en = () => (read<AppConfig>('gde-config')?.ui?.lang ?? navigator.language).startsWith('en');
-      let build: FollowBuild | null = read<boolean>(OFF) ? null : demoFollowBuild(en());
+      // A real imported build saved in 'gde-follow-demo-build' replaces the sample (checking site imports in the browser).
+      const sample = () => read<FollowBuild>('gde-follow-demo-build') ?? demoFollowBuild(en());
+      let build: FollowBuild | null = read<boolean>(OFF) ? null : sample();
       const IMPORT_DELAY_MS = 700;
       return {
         import: async (input) => {
           await new Promise((r) => setTimeout(r, IMPORT_DELAY_MS));
           if (/^erro/i.test(input.trim())) return { ok: false as const, code: 'not-found' as const, error: 'browser' };
           localStorage.removeItem(OFF);
-          build = demoFollowBuild(en());
+          build = sample();
           return { ok: true as const, data: build };
         },
         active: async () => ({ ok: true as const, data: build }),
@@ -328,7 +330,7 @@ function browserFallback(): ExiladoBridge {
       logout: async () => ({ ok: false, error: appOnly() }),
       whisper: () => {},
       travel: async () => ({ ok: false, error: appOnly() }),
-      logUnmatched: (list) => console.warn('waystone trade: mods sem id no site', list),
+      logUnmatched: (list) => console.warn('trade: linhas sem id no site', list),
     },
     widgets: {
       sendState: () => {},

@@ -733,6 +733,15 @@ input[type='url'] {
     &.crafted {
       color: #b4b4ff;
     }
+    // Same tags as the price check item box (P pink, S blue).
+    .tier {
+      margin-left: 6px;
+      font-size: var(--fs-xs);
+      color: #ff9a9a;
+      &.s {
+        color: #8fc4ff;
+      }
+    }
   }
   .flags {
     flex-direction: row;

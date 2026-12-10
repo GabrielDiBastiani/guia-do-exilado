@@ -27,7 +27,11 @@ function findDocument(root, wantedId = '', mainOnly = false) {
   const walk = (o, depth, path) => {
     if (!o || typeof o !== 'object' || depth > MAX_FIND_DEPTH) return;
     if (isDocument(o)) {
-      found.push({ doc: o, main: path.includes('userGeneratedDocumentBySlug') });
+      // Public pages use userGeneratedDocumentBySlug; profile pages linked by name, ...BySlugifiedName.
+      found.push({
+        doc: o,
+        main: path.some((k) => k.startsWith('userGeneratedDocumentBySlug')),
+      });
       return;
     }
     if (Array.isArray(o)) for (const v of o) walk(v, depth + 1, path);

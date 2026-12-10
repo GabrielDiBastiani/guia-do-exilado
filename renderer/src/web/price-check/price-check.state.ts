@@ -169,6 +169,8 @@ export class PriceCheckState {
     }
     const plan = this.withDefaults(buildPlan(parsed, this.data, this.rangePct()));
     this.plan.set(plan);
+    // Lines the site did not recognise go to debug.log, so a player's report shows which mod failed.
+    if (plan.unmatched.length) bridge.price.logUnmatched(plan.unmatched.map((text) => ({ id: parsed.itemClass, text })));
     void this.loadExtraction(parsed);
     if (plan.stats.some((s) => s.tag === 'enchant')) {
       void this.data.anoints().then((a) => this.anoints.set(a));

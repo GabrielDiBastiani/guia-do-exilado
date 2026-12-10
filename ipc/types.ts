@@ -409,6 +409,8 @@ export interface PobTraderCardMod {
   crafted?: boolean;
   fractured?: boolean;
   desecrated?: boolean;
+  // Trade listing tier: "P2" (prefix), "S1" (suffix); hybrid mods "P1 + S2".
+  tier?: string;
 }
 
 export interface PobTraderItemCard {
