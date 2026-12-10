@@ -1,14 +1,23 @@
 'use strict';
 // What the main window sends to the Alt+B card and the stage notice, checked before it reaches them (no Electron here).
 
-const MAX_STAGES = 60;
+// The PoB import caps its stages at this too (pob-follow.cjs), so every imported build fits on the card.
+const MAX_STAGES = 200;
 const MAX_TEXT = 200;
 const MAX_LIST = 30;
 
-const cleanText = (v) => String(v ?? '').slice(0, MAX_TEXT);
+// String() throws on an object whose toString is not a function.
+const cleanText = (v) => {
+  try {
+    return String(v ?? '').slice(0, MAX_TEXT);
+  } catch {
+    return '';
+  }
+};
 const cleanList = (v) => (Array.isArray(v) ? v.slice(0, MAX_LIST).map(cleanText) : []);
-// null and '' are not 0 (Number(null) is 0).
-const intOr = (v, fallback) => (v == null || v === '' || !Number.isFinite(Number(v)) ? fallback : Math.round(Number(v)));
+// Only numbers and non-empty strings: Number(null), Number('') and Number([]) are all 0.
+const intOr = (v, fallback) =>
+  (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) || !Number.isFinite(Number(v)) ? fallback : Math.round(Number(v));
 
 function cleanFollowNotice(n) {
   if (!n || typeof n !== 'object') return null;

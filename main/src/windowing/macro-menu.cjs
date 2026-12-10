@@ -121,6 +121,8 @@ function closeMacroMenu() {
 }
 
 async function runMacro(index) {
+  // A double click arrives after the menu closed: one choice = one message.
+  if (!macroState.visible) return;
   const item = macroItems()[index];
   closeMacroMenu();
   if (item) await chat.sendChatCommand(item.command);

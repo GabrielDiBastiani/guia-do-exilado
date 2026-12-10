@@ -67,7 +67,15 @@ function fillTemplate(en: string, pt: string, text: string): string | null {
     return /^[+-]/.test(v) ? v : sign + v;
   });
   // The site writes some texts in the singular; with more than one the game uses the plural.
-  return values.length === 1 && Math.abs(parseFloat(values[0])) > 1 ? done.replace(/\bespaço de patuá/, 'espaços de patuá') : done;
+  if (values.length === 1 && Math.abs(parseFloat(values[0])) > 1) return done.replace(/\bespaço de patuá/, 'espaços de patuá');
+  // And with 1 the game uses the singular where the site has the plural ("1 flecha adicional"); mirror of item-lang.ts.
+  if (values.length !== 1 || values[0] !== '1') return done;
+  const m1 = /(^|\s)1 (\p{L}+)(?: (\p{L}+))?$/u.exec(done);
+  const words = m1 ? [m1[2], m1[3]].filter((w): w is string => !!w) : [];
+  // Only the plain endings (-as, -os, -ais); other plurals are left as the site writes them.
+  if (!m1 || !words.every((w) => /(?:[ao]s|ais)$/.test(w) && w !== 'mais')) return done;
+  const singular = (w: string) => (w.endsWith('ais') ? w.slice(0, -3) + 'al' : w.slice(0, -1));
+  return done.slice(0, m1.index) + `${m1[1]}1 ${words.map(singular).join(' ')}`;
 }
 
 export function gameStat(text: string, tradeId: string | undefined, g: GameDicts): string {

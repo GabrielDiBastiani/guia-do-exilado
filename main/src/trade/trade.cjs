@@ -106,6 +106,8 @@ class TradeClient {
       travel: new RateGate([{ max: 1, period: 5 }, { max: 6, period: 60 }]),
     };
     this.cache = new Map();
+    // Hideout tokens already used: a cached fetch would bring them back as live buttons.
+    this.spentTokens = new Set();
     this.prices = new Map();
     this.priceTimer = null;
     this.leagueList = null;
@@ -158,6 +160,9 @@ class TradeClient {
       const s = Math.ceil(hostWait / 1000);
       throw new TradeError(tr(`Aguarde ${s} s para pesquisar de novo.`, `Wait ${s} s before searching again.`), { retry: s });
     }
+    // Login first: a signed-out request never uses up a rate slot.
+    const signed = !forceAnonymous && host === 'www.pathofexile.com' && (await this.hasLogin());
+    if (requireLogin && !signed) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { code: 'login' });
     const g = gate ? this.gates[gate] : null;
     if (g) {
       // Asks again after sleeping: another waiting request may have taken the free slot.
@@ -174,8 +179,6 @@ class TradeClient {
     }
     let res;
     const t0 = Date.now();
-    const signed = !forceAnonymous && host === 'www.pathofexile.com' && (await this.hasLogin());
-    if (requireLogin && !signed) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { code: 'login' });
     const doFetch = signed ? (u, init) => tradeAuth.authSession().fetch(u, { ...init, credentials: 'include' }) : (u, init) => net.fetch(u, init);
     // Same user agent as the login window (Cloudflare ties its pass to it).
     const userAgent = signed ? tradeAuth.authSession().getUserAgent() : this.userAgent();
@@ -341,9 +344,9 @@ class TradeClient {
   async fetchListings(ids, queryId, opts = {}) {
     if (!Array.isArray(ids) || !ids.length || ids.length > 10) throw new TradeError(tr('Lote inválido', 'Invalid batch'));
     if (!/^[A-Za-z0-9_-]+$/.test(queryId) || ids.some((i) => !/^[a-f0-9]+$/i.test(i))) throw new TradeError(tr('Consulta inválida', 'Invalid query'));
-    const key = 'fetch:' + ids.join(',');
+    const key = 'fetch:' + (opts.forceAnonymous ? 'anon:' : '') + ids.join(',');
     const hit = this.cached(key, CACHE_TTL_MS);
-    if (hit) return hit;
+    if (hit) return hit.map((r) => (r.listing && this.spentTokens.has(r.listing.hideout_token) ? { ...r, listing: { ...r.listing, hideout_token: undefined } } : r));
     const j = await this.httpOrAnonymous(`${GGG}/api/trade2/fetch/${ids.join(',')}?query=${queryId}&realm=poe2`, {
       gate: 'fetch',
       maxWaitMs: opts.maxWaitMs ?? MAX_WAIT_MS,
@@ -381,6 +384,8 @@ class TradeClient {
         throw new TradeError(tr('Você precisa estar online na mesma liga do vendedor. Entre nessa liga e clique de novo.', 'You must be online in the same league as the seller. Join that league and click again.'), { status: 400, code: 'league' });
       throw err;
     });
+    if (this.spentTokens.size > 500) this.spentTokens.clear();
+    this.spentTokens.add(token);
     this.log('esconderijo: viagem pedida', { ok: !!j.success });
     return { success: !!j.success };
   }

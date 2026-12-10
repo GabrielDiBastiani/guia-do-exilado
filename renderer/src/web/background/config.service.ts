@@ -64,13 +64,24 @@ const DEFAULT_CONFIG: AppConfig = {
   regex: { saved: [], seeded: false, quick: { onlyFavorites: true, closeAfter: true, remember: true } },
 };
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+// A null default (positions, log file) takes any value; finite numbers only, since NaN breaks the sliders.
+function sameType(base: unknown, v: unknown): boolean {
+  if (base === null || base === undefined) return true;
+  if (Array.isArray(base)) return Array.isArray(v);
+  if (typeof base === 'number') return typeof v === 'number' && Number.isFinite(v);
+  return typeof v === typeof base;
+}
+
+// A hand-edited file can hold anything: a value with the wrong type falls back to the default instead of crashing later.
 function merge<T>(base: T, over: unknown): T {
-  if (!over || typeof over !== 'object' || Array.isArray(base)) return (over as T) ?? base;
-  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
-  for (const [k, v] of Object.entries(over as Record<string, unknown>)) {
-    const b = (base as Record<string, unknown>)[k];
-    out[k] = b && typeof b === 'object' && !Array.isArray(b) ? merge(b, v) : v;
-  }
+  if (!isPlainObject(base)) return sameType(base, over) ? (over as T) : base;
+  if (!isPlainObject(over)) return base;
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(over)) out[k] = k in base ? merge(base[k], v) : v;
   return out as T;
 }
 
@@ -108,8 +119,8 @@ function rescaleOverlays(cfg: AppConfig, factor: number): AppConfig {
 // The farm stars are the player's own list: the saved one replaces the default instead of merging.
 function withDefaults(stored: unknown): AppConfig {
   const cfg = merge(structuredClone(DEFAULT_CONFIG), stored ?? {});
-  const interest = (stored as Partial<AppConfig> | null | undefined)?.mapInfo?.interest;
-  return interest ? { ...cfg, mapInfo: { ...cfg.mapInfo, interest: { ...interest } } } : cfg;
+  const interest = isPlainObject(stored) && isPlainObject(stored['mapInfo']) ? stored['mapInfo']['interest'] : undefined;
+  return isPlainObject(interest) ? { ...cfg, mapInfo: { ...cfg.mapInfo, interest: { ...(interest as Record<string, number>) } } } : cfg;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -211,9 +222,10 @@ export class ConfigService {
     }
     if ((cfg.version ?? 1) < 13) {
       // v13: stash prices on F7 (held Alt+S walked the character: PoE2 reads raw input); F8 if F7 is taken.
+      // liveSearch only exists from v17 on (its F8 here is the default merge filled in); v17 moves it on a clash.
       const used = new Set(
         Object.entries(cfg.hotkeys)
-          .filter(([k]) => k !== 'stashPrices')
+          .filter(([k]) => k !== 'stashPrices' && k !== 'liveSearch')
           .map(([, v]) => String(v || '').trim().toLowerCase()),
       );
       const free = ['F7', 'F8'].find((k) => !used.has(k.toLowerCase())) ?? 'Alt+S';

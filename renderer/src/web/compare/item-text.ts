@@ -16,10 +16,12 @@ const RARITY = /^(Rarity|Raridade):\s*/i;
 const ITEM_CLASS = /^(Item Class|Classe do Item):/i;
 const RARITY_PT: Record<string, string> = { raro: 'rare', 'mágico': 'magic', 'único': 'unique', normal: 'normal' };
 const PROP_LINE = /^([^:]{2,40}):\s*(.+)$/;
-const SKIP_PROP = /^(Item Class|Rarity|Requires|Requirements|Level|Str|Dex|Int|Sockets|Stack Size|Note|Requisitos|Requer|N[ií]vel|Engastes|Nota)\b/i;
+const SKIP_PROP = /^(Item Class|Rarity|Requires|Requirements|Level|Str|Dex|Int|Sockets|Stack Size|Note|Requisitos|Requer|N[ií]vel(?! do Item)|Encaixes|Tamanho da Pilha|Nota)\b/i;
 const MAX_PROPS = 4;
 const MOD_HEADER = /^\{.*\}$/;
 const LINE_TAG = /\s*\((implicit|rune|enchant|crafted|fractured|desecrated)\)$/i;
+// Same test as the item parser: a block without mod headers is mods only if every line has a number or a tag; else it is lore.
+const isLore = (b: string[]) => !b.some((l) => MOD_HEADER.test(l)) && !b.every((l) => /\d/.test(l) || LINE_TAG.test(l));
 // The range is for crafters; the card shows the rolled value.
 const VALUE_RANGE = /(\d)\(-?[\d.]+(?:--?[\d.]+)?\)/g;
 const FLAG_LINE = /^(Corrupted|Sanctified|Mirrored|Unidentified|Fractured Item|Split|Corrompido|Santificado|Espelhado|N[ãa]o Identificado|Item Fraturado|Item Rompido|Dividido)$/i;
@@ -56,7 +58,7 @@ export function readItemText(raw: string): ItemTextView | null {
     }
     const isProps = b.every((l) => PROP_LINE.test(l) || /^(Requires|Requer)\b/i.test(l));
     if (!isProps) {
-      mods.push(...modLines(b));
+      if (!isLore(b)) mods.push(...modLines(b));
       continue;
     }
     for (const l of b) {

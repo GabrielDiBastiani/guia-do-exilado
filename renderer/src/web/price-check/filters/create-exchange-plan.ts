@@ -9,10 +9,11 @@ export function createExchangePlan(item: ParsedItem, data: PriceDataService, bas
   const stack = /^(\d+)/.exec(prop('Stack Size') ?? '')?.[1];
 
   // Uncut gems: the exchange market has one entry per level ("Uncut Skill Gem (Level 5)").
-  const uncut = /^Uncut (Skill|Support|Spirit) Gem$/i.exec(item.name || item.base || '');
-  const uncutLvl = Number(/(\d+)/.exec(prop('Level') ?? '')?.[1]) || 0;
+  // The game writes the level in the name ("Uncut Spirit Gem (Level 18)"); EE2 sends it to the exchange by that name.
+  const uncut = /^(Uncut (?:Skill|Support|Spirit) Gem)(?: \(Level (\d+)\))?$/i.exec(item.name || item.base || '');
+  const uncutLvl = Number(uncut?.[2]) || Number(/(\d+)/.exec(prop('Level') ?? '')?.[1]) || 0;
   if (uncut && uncutLvl) {
-    const u = data.currency(`${uncut[0]} (Level ${uncutLvl})`);
+    const u = data.currency(`${uncut[1]} (Level ${uncutLvl})`);
     if (u) return { ...base, mode: 'bulk', title: u.text, subtitle: stack ? `x${stack}` : '', bulk: { id: u.id, text: u.text, image: u.image, group: u.group, stack: Number(stack) || 1 } };
   }
 

@@ -303,7 +303,13 @@ function translateModLine(line: string, d: PtDicts): string {
   };
   // The site has some texts only in singular, and only "aumentado" (same id as "reduced").
   const reduced = /\breduzid([oa]s?)\b/.test(body) ? tryBody(body.replace(/\breduzid([oa]s?)\b/, 'aumentad$1')) : '';
-  const filled = tryBody(body) || tryBody(body.replace(/\b(\p{L}{3,})s\b/gu, '$1')) || reduced.replace(/\bincreased\b/, 'reduced');
+  // The game writes 1 in singular ("1 flecha adicional"); the site only has the plural ("# flechas adicionais").
+  const m1 = /(^|\s)1 (\p{L}+)(?: (\p{L}+))?$/u.exec(body);
+  const words = m1 ? [m1[2], m1[3]].filter((w): w is string => !!w) : [];
+  // Only the plain endings (-a, -o, -al); mirror of item-lang-game.ts.
+  const plural = (w: string) => (w.endsWith('al') ? w.slice(0, -2) + 'ais' : w + 's');
+  const one = m1 && words.every((w) => /(?:[ao]|al)$/.test(w)) ? body.slice(0, m1.index) + `${m1[1]}1 ${words.map(plural).join(' ')}` : '';
+  const filled = tryBody(body) || tryBody(body.replace(/\b(\p{L}{3,})s\b/gu, '$1')) || (one && tryBody(one)) || reduced.replace(/\bincreased\b/, 'reduced');
   if (!filled) return line;
   return filled + unscal + suffix;
 }
@@ -389,6 +395,14 @@ export function translateItemText(raw: string, d: PtDicts): string {
     if (req && (out[out.length - 1] === 'Requirements:' || /^(Level|Str|Dex|Int|Strength|Dexterity|Intelligence): /.test(out[out.length - 1] ?? ''))) {
       out.push(`${req[1] === 'Nível' ? 'Level' : (ATTR[req[1]] ?? req[1])}: ${req[2]}${req[3]}`);
       continue;
+    }
+    // Like EE2, "Concede Habilidade" is a skill mod on the site ("Grants Skill: Level # X"), not a property.
+    if (line.startsWith('Concede Habilidade: ')) {
+      const skill = translateModLine(line, d);
+      if (skill !== line) {
+        out.push(skill);
+        continue;
+      }
     }
     const prop = translateProperty(line, d);
     if (prop) {

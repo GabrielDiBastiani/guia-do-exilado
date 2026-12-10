@@ -48,9 +48,9 @@ export function applyPreset(item: ParsedItem, plan: PricePlan, stats: StatFilter
   if (item.itemClass === 'Charms') plan.filters.quality.enabled = q >= 10;
   else if (/Flasks$/.test(item.itemClass)) plan.filters.quality.enabled = q > 20;
   else if (AUG_CLASSES.has(item.itemClass) && q > 20 && rarity !== 'Rare') plan.filters.quality.enabled = true;
-  // Uniques: check variable-value mods and variants; fixed ones and runes do not change the price.
+  // Uniques: check variable-value mods and variants; fixed ones, runes and the granted skill do not change the price.
   if (isUnique) {
-    const visible = plan.stats.filter((s) => !s.hidden && s.kind === 'stat' && s.tag !== 'rune');
+    const visible = plan.stats.filter((s) => !s.hidden && s.kind === 'stat' && s.tag !== 'rune' && s.tag !== 'skill');
     for (const s of visible) s.enabled = !!s.ranged || !!s.variant;
     if (!visible.some((s) => s.enabled) && visible.length && visible.length <= 3) for (const s of visible) s.enabled = true;
   }

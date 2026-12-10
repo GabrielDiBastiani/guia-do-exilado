@@ -5,7 +5,9 @@ export function lineText(parts: ModPart[]): string {
   return parts.map((p) => p.text ?? p.shown ?? '').join('');
 }
 
-export function typesFor(mod: ItemMod): string[] {
+export function typesFor(mod: ItemMod, itemClass = ''): string[] {
+  // Like EE2: relic explicits are "sanctum" mods on the trade site.
+  if (itemClass === 'Relics' && !mod.origin && ['prefix', 'suffix', 'unique', 'explicit'].includes(mod.kind)) return ['sanctum'];
   if (mod.origin === 'fractured') return ['fractured', 'explicit'];
   if (mod.origin === 'crafted') return ['crafted', 'explicit'];
   if (mod.origin === 'desecrated' || mod.kind === 'desecrated') return ['desecrated', 'explicit'];

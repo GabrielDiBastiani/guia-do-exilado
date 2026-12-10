@@ -8,7 +8,7 @@ import { buildExchangeQuery } from './pathofexile-bulk';
 import { buildSearchQuery, statIds } from './pathofexile-trade';
 import { type Listing, type PricePlan } from '../filters/interfaces';
 import type { BulkRow, ExchangeResult, FetchedItem, ListingRow, NinjaRef } from './price.models';
-import { groupListings, sellerStatus, timeAgo, toListingRows } from './listing-rows';
+import { fullDate, groupListings, sellerStatus, timeAgo, toListingRows } from './listing-rows';
 import { ninjaLeagueSlug } from '../../background/ninja-slug';
 
 export type { BulkRow, ListingRow, NinjaRef } from './price.models';
@@ -111,6 +111,7 @@ export class PriceService {
   reset(): void {
     this.token++;
     this.busy.set(false);
+    this.travelMsg.set(null);
     this.error.set(null);
     this.retry.set(0);
     this.listings.set([]);
@@ -338,7 +339,7 @@ export class PriceService {
         lotPay: offer.exchange.amount,
         stock: offer.item.stock,
         ago: timeAgo(raw.listing.indexed, this.i18n.lang()),
-        agoFull: new Date(raw.listing.indexed).toLocaleString(this.i18n.lang() === 'en' ? 'en-US' : 'pt-BR'),
+        agoFull: fullDate(raw.listing.indexed, this.i18n.lang()),
         status: sellerStatus(raw.listing.account),
         account: raw.listing.account.name,
         ign: raw.listing.account.lastCharacterName ?? '',

@@ -15,21 +15,35 @@ const CHECK_TIMEOUT_MS = 15000;
 const DOWNLOAD_STALL_MS = 60 * 1000;
 const HEADERS = { 'User-Agent': 'guia-do-exilado-updater', Accept: 'application/vnd.github+json' };
 
+// Semver-like "1.2.3" or "1.2" with optional "v" and "-pre.release"; anything else (release-2026, nightly) is not a version.
 function parseVersion(v) {
-  return String(v || '')
-    .replace(/^v/i, '')
-    .split(/[.-]/)
-    .slice(0, 3)
-    .map((n) => parseInt(n, 10) || 0);
+  const m = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9a-z.-]+))?(?:\+[0-9a-z.-]+)?$/i.exec(String(v ?? '').trim());
+  if (!m) return null;
+  return { nums: [m[1], m[2], m[3] || '0'].map(Number), pre: m[4] ? m[4].split('.') : [] };
+}
+
+function comparePre(a, b) {
+  // No pre-release ranks above any pre-release of the same version (0.9.0-beta < 0.9.0).
+  if (!a.length || !b.length) return b.length - a.length;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] === b[i]) continue;
+    const na = /^\d+$/.test(a[i]);
+    const nb = /^\d+$/.test(b[i]);
+    if (na && nb) return Number(a[i]) - Number(b[i]);
+    if (na !== nb) return na ? -1 : 1;
+    return a[i] < b[i] ? -1 : 1;
+  }
+  return a.length - b.length;
 }
 
 function isNewer(latest, current) {
   const a = parseVersion(latest);
-  const b = parseVersion(current);
+  if (!a) return false;
+  const b = parseVersion(current) || { nums: [0, 0, 0], pre: [] };
   for (let i = 0; i < 3; i++) {
-    if (a[i] !== b[i]) return a[i] > b[i];
+    if (a.nums[i] !== b.nums[i]) return a.nums[i] > b.nums[i];
   }
-  return false;
+  return comparePre(a.pre, b.pre) > 0;
 }
 
 class Updater {
@@ -142,19 +156,24 @@ class Updater {
   }
 
   async install() {
-    if (this.busy) return;
+    if (this.busy || this.installing) return;
     if (this.kind === 'dev') {
       this.set({ state: 'error', error: tr('Atualização automática só funciona no EXE.', 'Automatic update only works in the packaged app.') });
       return;
     }
-    if (!this.release) await this.check();
-    const asset = this.pickAsset();
-    if (!asset) {
-      this.set({ state: 'error', error: tr('A release não tem o EXE esperado.', 'The release does not have the expected EXE.') });
-      return;
-    }
-    this.busy = true;
+    // Locked before the check (which has its own busy flag): two quick clicks never download twice.
+    this.installing = true;
+    let spawned = false;
     try {
+      if (!this.release) await this.check();
+      // A failed check already shows its own error (offline, GitHub down).
+      if (!this.release) return;
+      const asset = this.pickAsset();
+      if (!asset) {
+        this.set({ state: 'error', error: tr('A release não tem o EXE esperado.', 'The release does not have the expected EXE.') });
+        return;
+      }
+      this.busy = true;
       this.set({ state: 'downloading', progress: 0, error: undefined });
       const dir = this.kind === 'portable' ? path.dirname(this.portableFile) : app.getPath('temp');
       // basename: the file always lands in dir, whatever the release lists as its name.
@@ -167,12 +186,15 @@ class Updater {
       // Only closes the app once the new EXE really started (a blocked or removed file fails here).
       await new Promise((resolve, reject) => child.once('spawn', resolve).once('error', reject));
       child.unref();
+      // Stays locked until the app closes: a click in these 600 ms must not start a second install.
+      spawned = true;
       setTimeout(() => app.quit(), 600);
     } catch (err) {
       this.set({ state: 'error', error: String(err.message || err) });
       this.log('update erro', String(err.message || err));
     } finally {
       this.busy = false;
+      this.installing = spawned;
     }
   }
 }

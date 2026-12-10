@@ -68,8 +68,9 @@ function lookChangeKey(action: string, values: string[]): string {
 export function situationOf(w: { key: string; op: string; value: number }): { key: string; n: number } {
   const upTo = w.op === '<=' || w.op === '<';
   const from = w.op === '>=' || w.op === '>';
+  const not = w.op === '!=' || w.op === '!';
   const n = w.op === '<' ? w.value - 1 : w.op === '>' ? w.value + 1 : w.value;
-  const side = upTo ? 'UpTo' : from ? 'From' : 'Exact';
+  const side = upTo ? 'UpTo' : from ? 'From' : not ? 'Not' : 'Exact';
   if (w.key === 'StackSize') return { key: 'lf.ov.stack' + side, n };
   return { key: upTo && n === 64 ? 'lf.ov.campaign' : 'lf.ov.area' + side, n };
 }

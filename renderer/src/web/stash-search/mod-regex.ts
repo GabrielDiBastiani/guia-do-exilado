@@ -72,13 +72,15 @@ const clean = (line: string): string => line.toLowerCase().replace(/\s+/g, ' ').
 /** Portuguese: accented letters become "." (the game search is a regex, so the token does not depend on accents). */
 const dotted = (line: string, lang: ModLang): string => (lang === 'pt' ? line.replace(/[^a-z0-9 #%+,:'-]/g, '.') : line);
 
-// A "." in the piece stands for any character.
+// Every regex character but "." (which stands for any character, see dotted).
+const escapeRx = (piece: string): string => piece.replace(/[\\+()[\]{}*?|^$]/g, '\\$&');
+
 function occurs(others: string, piece: string, before = '', after = ''): boolean {
   if (!piece.includes('.')) return others.includes(before + piece + after);
-  return new RegExp(before + piece.replace(/[+()[\]{}*?]/g, '\\$&') + after).test(others);
+  return new RegExp(before + escapeRx(piece) + after).test(others);
 }
 
-const toRegex = (token: string, dec = false): string => token.replace(/[+()[\]{}*?]/g, '\\$&').replace(/#/g, dec ? '[\\d.]+' : '\\d+');
+const toRegex = (token: string, dec = false): string => escapeRx(token).replace(/#/g, dec ? '[\\d.]+' : '\\d+');
 
 interface Token {
   from: number;

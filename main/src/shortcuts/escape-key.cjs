@@ -1,6 +1,6 @@
 'use strict';
 const { foregroundInfo, isKeyDown, sendKeyTap } = require('../app/win32.cjs');
-const { globalShortcut } = require('electron');
+const { BrowserWindow, globalShortcut } = require('electron');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const itemWindow = require('../windowing/item-window.cjs');
@@ -63,6 +63,9 @@ function openGuideOverGame() {
 
 // One key = one action.
 function onOpenHotkey() {
+  // The shortcut lingers ~0.7 s after an Alt+Tab: the Guide never pops over another program.
+  const fg = foregroundInfo();
+  if (fg.available && !fg.poeFocused && !BrowserWindow.getFocusedWindow()) return dlog('guia: atalho ignorado', { motivo: 'jogo sem foco' });
   openGuideOverGame();
 }
 

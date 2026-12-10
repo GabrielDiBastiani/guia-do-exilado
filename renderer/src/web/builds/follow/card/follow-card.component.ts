@@ -238,10 +238,15 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
 
   private write(search: string | undefined, message: string): void {
     if (!search) return;
-    void bridge.clipboard.write(search).catch(() => false);
-    this.copied.set(message);
-    if (this.copiedTimer) clearTimeout(this.copiedTimer);
-    this.copiedTimer = setTimeout(() => this.copied.set(''), COPIED_MS);
+    // The "copied" note only shows when the copy really worked.
+    void bridge.clipboard
+      .write(search)
+      .then(() => {
+        this.copied.set(message);
+        if (this.copiedTimer) clearTimeout(this.copiedTimer);
+        this.copiedTimer = setTimeout(() => this.copied.set(''), COPIED_MS);
+      })
+      .catch(() => undefined);
   }
 
   protected close(): void {

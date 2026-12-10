@@ -5,6 +5,7 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { pipeline } = require('stream');
 const { tr } = require('../app/lang.cjs');
 
 const PAGE = `<!doctype html>
@@ -36,7 +37,11 @@ const PAGE = `<!doctype html>
   var live = {};
   var size = { w: 16, h: 9 };
   /* Nobody clicks in OBS: the drag handles and close buttons of the HUD, timer and notes are left out. */
-  var LIVE_RULES = ['app-hud .grip, app-hud .hclose, app-widget-alarm .grip, app-widget-alarm .close, app-widget-note .grip, app-widget-note .close { display: none !important; }'];
+  var LIVE_RULES = [
+    'app-hud .grip, app-hud .hclose, app-widget-alarm .grip, app-widget-alarm .close, app-widget-note .grip, app-widget-note .close { display: none !important; }',
+    /* A canvas is not replayed: the tree sends a copy of its drawing as an image that only OBS shows. */
+    'app-tree-overlay .obs-frame { display: block !important; }',
+  ];
   /* Each window is its own recorded page, scaled to fill exactly its place on screen (scale from the recorded page size). */
   function place(l) {
     var f = layers[l.name];
@@ -160,7 +165,11 @@ const PAGE = `<!doctype html>
   addEventListener('resize', fit);
   function pct(v, t) { return (v / t * 100) + '%'; }
   var es = new EventSource('obs-api/events?key=' + encodeURIComponent(key));
-  es.addEventListener('ver', function (e) { if (e.data !== '10') location.reload(); });
+  /* Every connection starts clean: windows of an earlier run of the app (same names) must not stay on screen. */
+  es.addEventListener('ver', function (e) {
+    if (e.data !== '11') return location.reload();
+    for (var n in layers) drop(n);
+  });
   es.addEventListener('screen', function (e) { size = JSON.parse(e.data); fit(); });
   es.addEventListener('layer', function (e) {
     var l = JSON.parse(e.data);
@@ -193,10 +202,9 @@ const MAX_PENDING_BYTES = 16 * 1024 * 1024;
 /** App files (icons, fonts) stay in OBS's cache for a while: every new frame of a window would fetch them again. */
 const APP_FILES_CACHE = 'private, max-age=600';
 
+// pipeline closes the file when OBS drops the request halfway.
 function pipeFile(file, res) {
-  const stream = fs.createReadStream(file);
-  stream.on('error', () => res.destroy());
-  stream.pipe(res);
+  pipeline(fs.createReadStream(file), res, () => {});
 }
 
 class ObsServer {
@@ -367,7 +375,7 @@ class ObsServer {
     }
     if (url.pathname === '/obs-api/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive' });
-      res.write('event: ver\ndata: 10\n\n');
+      res.write('event: ver\ndata: 11\n\n');
       if (this.screen) res.write(`event: screen\ndata: ${JSON.stringify(this.screen)}\n\n`);
       for (const [name, l] of this.layers) {
         res.write(`event: layer\ndata: ${JSON.stringify(this.meta(name, l))}\n\n`);

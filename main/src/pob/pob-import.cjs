@@ -173,7 +173,9 @@ async function importPobCode(rawInput, destPath = '') {
   let xmlText = '';
   if (/^https?:\/\//i.test(input)) {
     sourceKind = 'pobbin';
-    xmlText = await fetchPobbinXml(input);
+    const fetched = (await fetchPobbinXml(input)).trim();
+    // pobb.in's /raw page answers with the export code, not XML.
+    xmlText = fetched.startsWith('<') ? fetched : decodePobCode(fetched);
   } else if (input.startsWith('<')) {
     sourceKind = 'xml';
     xmlText = input;

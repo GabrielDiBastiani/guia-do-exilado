@@ -63,7 +63,8 @@ export function createItemPlan(item: ParsedItem, data: PriceDataService, base: P
 
   const isUnique = rarity === 'Unique';
   const isWaystone = base.category === 'map.waystone';
-  const tier = Number(/(\d+)/.exec(prop('Waystone Tier') ?? '')?.[1]) || null;
+  // Current game text only has the tier in the base ("Waystone (Tier 16)"), like EE2 reads it from the base.
+  const tier = Number(/(\d+)/.exec(prop('Waystone Tier') ?? '')?.[1]) || Number(/\(Tier (\d+)\)/.exec(item.base || item.name)?.[1]) || null;
   const plan: PricePlan = { ...base };
   if (item.unidentified) {
     plan.filters.byBase = true;

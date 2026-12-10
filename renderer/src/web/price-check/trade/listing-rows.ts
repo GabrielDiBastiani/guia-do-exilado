@@ -22,6 +22,12 @@ export function timeAgo(iso: string, lang: string): string {
   return rtf.format(-Math.floor(days / 30), 'month');
 }
 
+// Same as EE2: an invalid date shows nothing instead of "Invalid Date".
+export function fullDate(iso: string, lang: string): string {
+  const d = new Date(iso);
+  return Number.isFinite(d.getTime()) ? d.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') : '';
+}
+
 export function sellerStatus(a: { online?: { status?: string } | null }): 'online' | 'afk' | 'offline' {
   return a.online ? (a.online.status === 'afk' ? 'afk' : 'online') : 'offline';
 }
@@ -51,7 +57,7 @@ export function toListingRows(items: FetchedItem[], ctx: ListingContext): Listin
       image: cur?.image ?? '',
       div: price ? ctx.toDiv(price.currency, price.amount) : null,
       ago: timeAgo(r.listing.indexed, ctx.lang),
-      agoFull: new Date(r.listing.indexed).toLocaleString(ctx.lang === 'en' ? 'en-US' : 'pt-BR'),
+      agoFull: fullDate(r.listing.indexed, ctx.lang),
       status: sellerStatus(r.listing.account),
       instant: r.listing.fee != null,
       account: r.listing.account.name,

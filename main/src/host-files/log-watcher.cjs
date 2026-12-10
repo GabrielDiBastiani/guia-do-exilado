@@ -8,8 +8,8 @@ const POLL_MS = 500;
 // A one-off EBUSY (antivirus scan, log rotation) is not reported; only a read that keeps failing.
 const FAILS_TO_REPORT = 6;
 
-// Anchored on the "] " of system lines, so a chat message quoting the same text does not count.
-const RE_AREA = /\] Generating level (\d+) area "([^"]+)"(?: with seed (\d+))?/;
+// Anchored on the first "]" (the line header), so a chat message typing "] Generating ..." does not count.
+const RE_AREA = /^[^\]]*\] Generating level (\d+) area "([^"]+)"(?: with seed (\d+))?/;
 // The level-up line follows the game language; the area line is always in English.
 const LEVEL_TAILS = [
   ' is now level (\\d+)',
@@ -22,10 +22,10 @@ const LEVEL_TAILS = [
   '의 레벨이 (\\d+)이\\(가\\) 되었습니다',
   ' 現在等級 (\\d+)',
 ];
-const RE_LEVEL = new RegExp(`\\] : (.+?) \\(([^)]+)\\)(?:${LEVEL_TAILS.join('|')})`);
+const RE_LEVEL = new RegExp(`^[^\\]]*\\] : (.+?) \\(([^)]+)\\)(?:${LEVEL_TAILS.join('|')})`);
 // Login screen, game start (log opening) and character death lines.
 // Character names have no spaces or colons, so a chat line ("#Name: ... morreu.") never matches.
-const RE_DEATH = /] : ([^\s:]+) (?:has been slain|has committed suicide|morreu)\.?$/;
+const RE_DEATH = /^[^\]]*\] : ([^\s:]+) (?:has been slain|has committed suicide|morreu)\.?$/;
 const RE_LOGIN = /\] connected to [^ ]*\.login\.|^[\d/: ]*\*{5} LOG FILE OPENING/i;
 const RE_TIME = /^(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})/;
 
@@ -111,9 +111,14 @@ class LogWatcher {
     const start = Math.max(0, size - BACKSCAN_BYTES);
     const buf = size > start ? await this.readRange(start, size - start) : Buffer.alloc(0);
     if (run !== this.run) return;
-    this.offset = size;
+    this.offset = start + buf.length;
     this.emit({ type: 'status', file: this.file, ok: true });
-    this.backscan(buf.toString('utf8'));
+    this.decoder = new StringDecoder('utf8');
+    const text = this.decoder.write(buf);
+    // The game may be mid-write: the unfinished last line is completed by the next read, not lost.
+    const cut = text.lastIndexOf('\n') + 1;
+    this.partial = text.slice(cut);
+    this.backscan(text.slice(0, cut));
   }
 
   backscan(text) {

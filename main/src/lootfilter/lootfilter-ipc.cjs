@@ -189,7 +189,8 @@ async function applyToGame() {
 async function fetchUpdate() {
   const ctx = activeOnline();
   if (ctx.error) return { error: ctx.error };
-  const command = `/itemfilter ${ctx.online.name}`;
+  // The name comes from the file header: no control characters reach the game chat.
+  const command = `/itemfilter ${String(ctx.online.name).replace(/[\x00-\x1f\x7f]/g, '')}`;
   if (command.length > 256) return { error: 'invalid' };
   const sent = await sendToGame(command);
   dlog('lootfilter: buscar atualização', { sent });

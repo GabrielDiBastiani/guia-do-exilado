@@ -2,6 +2,7 @@
 // PoB2 build XML → followed build. Stages are the build's skill sets, trees and item sets matched by title.
 const pobData = require('../pob/pob-build-data.cjs');
 const model = require('./follow-model.cjs');
+const { MAX_STAGES } = require('./follow-payloads.cjs');
 
 // The PoB XML a build came from (not saved in the build file): with it the build is also the Upgrader's.
 const pobXmls = new WeakMap();
@@ -70,7 +71,7 @@ function buildFromPobXml(xml, opts = {}) {
   if (!pobData.isPobXml(xml)) throw new Error('Not a Path of Building build');
   const data = pobData.parseBuildData(xml);
   const items = pobData.parseItems(xml);
-  const pairs = pairStages(data.skillSets, data.treeSpecs, items.sets);
+  const pairs = pairStages(data.skillSets, data.treeSpecs, items.sets).slice(0, MAX_STAGES);
   const stages = pairs.map((p, i) =>
     model.makeStage({
       id: String(i + 1),

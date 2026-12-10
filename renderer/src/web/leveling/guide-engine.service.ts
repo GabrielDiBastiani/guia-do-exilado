@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { LogWatcherService } from '../background/log-watcher.service';
-import { CAMPAIGN_ACTS } from './campaign-acts';
+import { CAMPAIGN_ACTS, ENDGAME_ACT } from './campaign-acts';
 import { PersistedStateService } from './persisted-state.service';
 import type { FlatStep } from '../background/models';
 
@@ -93,6 +93,7 @@ export class GuideEngine {
   }
 
   private setEnded(ended: boolean): void {
+    if (this.ended() === ended && !!this.state.get().guide.finished === ended) return;
     this.ended.set(ended);
     this.state.update((s) => (s.guide.finished = ended), true);
   }
@@ -149,16 +150,25 @@ export class GuideEngine {
       this.setEnded(true);
       return;
     }
+    // Endgame town with the guide in its last act: the rest was done without it. In an earlier act it is likely another character.
+    const steps = this.steps();
+    if (reached && reached >= ENDGAME_ACT && cur.act === steps[steps.length - 1].act) {
+      this.setIndex(steps.length - 1, false);
+      this.setEnded(true);
+      return;
+    }
 
     if (!initial && cur.target && cur.target === areaId) {
-      this.next(false);
+      // Optional steps in other areas are passed over: the player went straight on with the main route.
+      let k = this.index() + 1;
+      while (k < steps.length - 1 && steps[k].tags?.includes('optional') && steps[k].area !== areaId) k++;
+      this.setIndex(k, false);
       return;
     }
 
     // Backwards only on app open or after login, so a waypoint back to an earlier act does not undo progress.
     const act = this.data.actOf(areaId);
     if (act && act <= CAMPAIGN_ACTS && act !== cur.act && (act > cur.act || backward)) {
-      const steps = this.steps();
       let k = steps.findIndex((s) => s.act === act && s.area === areaId);
       if (k < 0) k = steps.findIndex((s) => s.act === act);
       if (k >= 0) this.setIndex(k, false);
@@ -176,7 +186,6 @@ export class GuideEngine {
 
     // Skipped stages: look ahead for a step in this area (towns are ignored, the player returns to them all the time).
     if (this.data.isTown(areaId) || cur.area === areaId) return;
-    const steps = this.steps();
     const start = this.index();
     for (let k = start + 1; k < Math.min(steps.length, start + 1 + SYNC_LOOKAHEAD); k++) {
       if (steps[k].area === areaId) {

@@ -21,6 +21,12 @@
   display: block;
 }
 
+// Only the OBS page shows it (the real window has the live canvas).
+.tree-canvas.obs-frame {
+  display: none;
+  pointer-events: none;
+}
+
 .tb {
   @include type.overlay-type-scale;
   position: absolute;

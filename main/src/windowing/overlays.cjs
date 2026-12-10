@@ -54,6 +54,8 @@ function namedWindows() {
   all.push(['runes', shared.runesWin]);
   // --- slot: follow --- (the notice is left out: a window showing up closes the open menus)
   all.push(['follow', shared.followWin]);
+  // --- slot: live ---
+  all.push(['live', shared.liveWin]);
   for (const [kind, w] of Object.entries(shared.widgetWins)) all.push(['widget-' + kind, w]);
   return all.filter(([, w]) => w && !w.isDestroyed());
 }

@@ -9,6 +9,8 @@ export type HotkeyName = keyof AppConfig['hotkeys'];
 
 // `single`: a key read inside an open overlay (one key, no modifiers, saved as Windows names it; see singleKeyName).
 const RESERVED = new Set(['Ctrl+Alt+C', 'Ctrl+C', 'Ctrl+V', 'Ctrl+F', 'Ctrl+A']);
+// Key names Electron's globalShortcut understands; dead keys, Ç, AltGraph and the like would never register.
+const ELECTRON_KEY = /^([A-Z0-9]|F([1-9]|1\d|2[0-4])|Space|Tab|Capslock|NumLock|ScrollLock|Backspace|Delete|Insert|Enter|Up|Down|Left|Right|Home|End|PageUp|PageDown|Escape|PrintScreen|[)!@#$%^&*(:;+=<,_\->.?/~`{\][|\\}"'])$/;
 
 @Component({
   selector: 'app-hotkey-field',
@@ -64,6 +66,7 @@ export class HotkeyFieldComponent {
     let key = ev.key.length === 1 ? ev.key.toUpperCase() : ev.key;
     if (/^Arrow/.test(key)) key = key.replace('Arrow', '');
     if (key === ' ') key = 'Space';
+    if (!ELECTRON_KEY.test(key)) return;
     const mods = [ev.ctrlKey && 'Ctrl', ev.altKey && 'Alt', ev.shiftKey && 'Shift'].filter(Boolean);
     const isF = /^F\d{1,2}$/.test(key);
     if (!mods.length && !isF && !/^(PageUp|PageDown|Home|End|Insert)$/.test(key)) return; // requires a modifier for common keys

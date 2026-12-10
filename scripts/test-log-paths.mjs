@@ -192,6 +192,15 @@ test('a chat message ending in the death text is not a death', () => {
   assert.equal(parseLine(LINE('@From Fulano: you has been slain.')), null);
 });
 
+test('a chat message typing a whole system line counts as nothing', () => {
+  const chat = (text) => `2026/12/10 10:00:00 1 2 [INFO Client 3] #Fulano: ${text}`;
+  assert.equal(parseLine(chat('] Generating level 40 area "G3_town" with seed 1')), null);
+  assert.equal(parseLine(chat('[DEBUG Client 9] Generating level 40 area "G3_town"')), null);
+  assert.equal(parseLine(chat('] : Zahduk (Monk) is now level 90')), null);
+  assert.equal(parseLine(chat('] : Zahduk has been slain.')), null);
+  assert.equal(parseLine('2026/12/10 10:00:00 1 2 [DEBUG Client 3] Generating level 40 area "G3_town" with seed 1')?.areaId, 'g3_town');
+});
+
 await test('Portuguese client in D:\\Jogos: the log is found and the level is read', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-pt-'));
   const game = path.join(root, 'Jogos', 'Path of Exile 2');

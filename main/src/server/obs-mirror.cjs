@@ -4,6 +4,7 @@ const os = require('node:os');
 const { app, BrowserWindow, screen, ipcMain } = require('electron');
 const { isKeyDown, windowZOrder } = require('../app/win32.cjs');
 const { ObsServer } = require('./obs-server.cjs');
+const { obsFocusAllows } = require('./obs-focus.cjs');
 const shared = require('../app/shared.cjs');
 const { DRAG_MS, RENDERER_DIR, DEV_URL } = require('../app/constants.cjs');
 const { dlog } = require('../app/debug-log.cjs');
@@ -66,7 +67,7 @@ function isAppPage(win) {
   return u.protocol === dev.protocol && u.port === dev.port && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
 }
 
-// HUD shows in OBS whenever it is on, game open or not.
+// HUD shows in OBS whenever it is on (focus is checked apart, in focusAllows).
 function hudWanted() {
   const h = shared.config?.hud || {};
   if (h.enabled === false) return false;
@@ -83,7 +84,7 @@ function solidBackground(win) {
   return win === shared.mainWin ? String(win.getBackgroundColor() || '') : '';
 }
 
-// HUD, timer and notes show whenever on; other windows only while on screen.
+// HUD, timer and notes show whenever on; other windows only while on screen. Focus is checked apart (focusAllows).
 function obsPlace(win) {
   if (!win || win.isDestroyed() || !isAppPage(win)) return null;
   const kind = widgetKind(win);
@@ -92,16 +93,25 @@ function obsPlace(win) {
   } else if (kind) {
     if (!widgets.widgetHasContent(kind)) return null;
   } else if (!win.isVisible() || win.isMinimized()) return null;
-  if (win === shared.mainWin && behindGame(win)) return null;
+  // The main window stops recording while not shown (a page that keeps changing); overlays keep it for a quick return.
+  if (win === shared.mainWin && !focusAllows(win)) return null;
   const round = win === shared.mainWin && ROUNDED_WINDOWS && !win.isMaximized() && !win.isFullScreen() ? WIN11_CORNER : 0;
   return { bounds: win.getBounds(), round, bg: solidBackground(win) };
 }
 
-// Windows still calls it visible, but it sits behind the game on the player's monitor.
-function behindGame(win) {
-  if (!shared.lastFg?.poeFocused || shared.overGame) return false;
-  const appDisplay = screen.getDisplayMatching(win.getBounds()).id;
-  return appDisplay === screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id;
+// Overlays only with the game in front, the main window only while active: another program in front shows nothing.
+function focusAllows(win) {
+  const fg = shared.lastFg || {};
+  const main = shared.mainWin && !shared.mainWin.isDestroyed() ? shared.mainWin : null;
+  const focused = BrowserWindow.getFocusedWindow();
+  return obsFocusAllows({
+    isMain: win === main,
+    detection: !!fg.available,
+    gameInFront: !!fg.poeFocused,
+    mainFocused: !!main && main.isFocused(),
+    overlayFocused: !!focused && focused !== main && !focused.isDestroyed() && isAppPage(focused),
+    dragging: !!shared.dragTimer,
+  });
 }
 
 function sendLayer(st, { bounds: b, round, bg }, z, d) {
@@ -118,7 +128,7 @@ function obsPushWindow(win) {
   if (!shared.obs?.running || !shared.obs.hasClients || win.isDestroyed()) return;
   const st = recs.get(win.id);
   const place = st?.got && obsPlace(win);
-  if (!place) return;
+  if (!place || !focusAllows(win)) return;
   const now = Date.now();
   if (now - st.pushAt < DRAG_MS) return;
   st.pushAt = now;
@@ -132,6 +142,10 @@ function hook(win) {
   win.on('move', push);
   win.on('resize', push);
   win.on('show', () => obsMirrorTick());
+  if (win === shared.mainWin) {
+    win.on('focus', () => obsMirrorTick());
+    win.on('blur', () => obsMirrorTick());
+  }
   // A reloaded page stopped recording: the next check asks it again.
   win.webContents.on('did-finish-load', () => {
     const st = recs.get(win.id);
@@ -233,7 +247,7 @@ function obsMirrorTick() {
       const place = obsPlace(win);
       setRec(win, st, !!place && connected);
       // Hidden until the first frame of the new recording: otherwise OBS flashes the screen from the last time.
-      if (!place || !st.got) {
+      if (!place || !st.got || !focusAllows(win)) {
         shared.obs.hideLayer(st.name);
         st.sent = '';
         return;

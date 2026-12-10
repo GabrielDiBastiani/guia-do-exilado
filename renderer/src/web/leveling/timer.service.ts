@@ -142,8 +142,8 @@ export class TimerService {
 
   private tick(): void {
     const now = Date.now();
-    // Caps the increment so time the PC was asleep/frozen is not added.
-    const delta = Math.min(2, (now - this.lastTick) / 1000);
+    // Caps the increment so time the PC was asleep/frozen is not added, and a clock set back adds nothing.
+    const delta = Math.max(0, Math.min(2, (now - this.lastTick) / 1000));
     this.lastTick = now;
     const r = this.run();
     if (!r || r.finished || this.pauseReason()) return;
