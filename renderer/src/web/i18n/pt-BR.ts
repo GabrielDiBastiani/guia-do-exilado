@@ -600,6 +600,7 @@ export const PT_BR: Record<string, string> = {
   'hud.viewRoute': 'Ver rota',
   'hud.destination': 'Destino',
   'hud.vendorTip': '{n} buscas favoritas disponíveis',
+  'camp.league': 'Mecânica da liga',
   'hud.optional': 'opcional',
   'hud.drag': 'Arraste para mover o HUD',
   'hud.waiting': 'Aguardando o Guia do Exilado…',

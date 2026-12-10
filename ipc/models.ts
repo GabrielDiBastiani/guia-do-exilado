@@ -325,7 +325,7 @@ export interface HudSnapshot {
   stepTitle: string;
   stepKind: StepKind;
   stepNotes: string[];
-  optionals: { text: string; reward: RewardItem[] }[];
+  optionals: { text: string; reward: RewardItem[]; league?: boolean }[];
   rewards: { from?: string; items: RewardItem[] }[];
   bonuses: { title: string; where: string; items: HudQuestItem[] }[];
   destination: string;

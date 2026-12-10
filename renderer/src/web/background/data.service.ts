@@ -24,8 +24,19 @@ export interface CampaignBonus {
   written?: string;
 }
 
+// Guaranteed once per character when the league mechanic of the area is completed.
+export interface LeagueReward {
+  act: number;
+  areas: string[];
+  items?: string;
+  generic?: { en: string; pt: string };
+  // Game item whose image stands for a generic reward ("Amulet" -> Amber Amulet).
+  art?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DataService {
+  readonly leagueRewards = signal<LeagueReward[]>([]);
   readonly areas = signal<AreaInfo[]>([]);
   private readonly guidePt = signal<GuideFile | null>(null);
   private readonly guideEn = signal<Record<string, { title?: string; notes?: string[] }>>({});
@@ -110,6 +121,12 @@ export class DataService {
       this.bonusesPt.set(b.bonuses ?? []);
     } catch {
       /* without the list: the Rewards tab stays empty */
+    }
+    try {
+      const l = await fetch('data/league-rewards.json').then((r) => r.json());
+      this.leagueRewards.set(l.rewards ?? []);
+    } catch {
+      /* without the list: no league line in the campaign */
     }
     try {
       const [g, b] = await Promise.all([fetch('data/en/guide.json').then((r) => r.json()), fetch('data/en/campaign-bonuses.json').then((r) => r.json())]);

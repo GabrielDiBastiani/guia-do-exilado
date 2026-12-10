@@ -128,6 +128,30 @@ export class RewardsService {
     return { ...reward, items: reward.items.filter((it) => !bonuses.some((b) => COVERED[b.cat]?.test(it.title ?? ''))) };
   }
 
+  leagueOf(area: string | null | undefined): { text: string; reward: RewardItem[] } | undefined {
+    if (!area) return undefined;
+    const r = this.data.leagueRewards().find((x) => x.areas.includes(area));
+    if (!r) return undefined;
+    const text = this.i18n.t('camp.league');
+    if (r.items) return { text, reward: this.parse(r.items) };
+    if (!r.generic) return undefined;
+    const { en, pt } = r.generic;
+    const icon = ICONS.find(([re]) => re.test(en))?.[1] ?? 'relic';
+    const img = r.art ? this.data.itemIcon(r.art) : undefined;
+    return { text, reward: [{ icon, label: this.data.namesMode() === 'pt' ? pt : en, title: en, img }] };
+  }
+
+  // The step's own area plus side areas only reachable through its optionals (Mud Burrow).
+  leagueLinesOf(step: FlatStep): { text: string; reward: RewardItem[] }[] {
+    const own = this.leagueOf(step.area);
+    const side = (step.optionals ?? []).flatMap((o) => {
+      const area = typeof o === 'string' ? undefined : o.area;
+      const info = area && area !== step.area ? this.leagueOf(area) : undefined;
+      return info ? [{ ...info, text: `${info.text} (${this.data.areaName(area)})` }] : [];
+    });
+    return own ? [own, ...side] : side;
+  }
+
   optional(o: GuideOptional): { text: string; reward: RewardItem[] } {
     if (typeof o === 'string') return { text: this.data.localize(o), reward: [] };
     const text = this.data.localize(this.i18n.lang() === 'en' ? (o.en ?? o.text) : o.text);

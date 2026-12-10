@@ -46,6 +46,9 @@ export class HudSyncService {
     const focusInfo = focus ? this.rewards.optional(focus) : null;
     const bonuses = step ? this.rewards.bonusesOf(step).filter((b) => !focus || b.area === here) : [];
     const focusItems = focusInfo ? this.rewards.withoutBonuses({ items: focusInfo.reward }, bonuses).items : [];
+    // Extra line on top of the usual optionals; follows the area the player is in.
+    const leagueInfo = cfg.guide.showOptionals ? this.rewards.leagueOf(here || step?.area) : undefined;
+    const league = leagueInfo && { ...leagueInfo, league: true };
     const town = !!step && (step.kind === 'town' || /town/i.test(step.area ?? '')) && !focus;
     const favs = cfg.regex.saved.filter((x) => x.fav && x.variants.length).length;
     return {
@@ -54,7 +57,7 @@ export class HudSyncService {
       stepTitle: focusInfo ? focusInfo.text : step ? this.data.localize(step.title) : '',
       stepKind: focus ? 'optional' : (step?.kind ?? 'quest'),
       stepNotes: focus ? [] : (step?.notes ?? []),
-      optionals: focus || !cfg.guide.showOptionals ? [] : (step?.optionals ?? []).map((o) => this.rewards.optionalOf(step!, o)),
+      optionals: [...(league ? [league] : []), ...(focus || !cfg.guide.showOptionals ? [] : (step?.optionals ?? []).map((o) => this.rewards.optionalOf(step!, o)))],
       rewards: focusInfo ? (focusItems.length ? [{ items: focusItems }] : []) : step ? this.rewards.forStep(step) : [],
       bonuses: bonuses.map((b) => ({ title: b.title, where: this.rewards.bonusPlace(b, this.data.areaName(focus && here ? here : step?.area)), items: this.rewards.questItems(b) })),
       destination: !focus && step?.target ? this.data.areaName(step.target) : '',

@@ -54,6 +54,10 @@ for (const a of guide.acts)
     }
   }
 for (const q of quests) rewardNames(q.reward).forEach((n) => want(n));
+for (const r of readJson('league-rewards.json').rewards) {
+  rewardNames(r.items).forEach((n) => want(n));
+  want(r.art);
+}
 
 const texts = ['guide.json', 'campaign-bonuses.json', 'en/guide.json', 'en/campaign-bonuses.json']
   .map((f) => fs.readFileSync(path.join(dataDir, f), 'utf8'))
