@@ -961,7 +961,7 @@ export interface ExiladoStashApi {
 }
 
 // --- slot: follow --- (followed build: the Minha build tab, the Alt+B card #/follow and the stage notice #/notice)
-export type FollowErrorCode = 'empty' | 'unsupported' | 'network' | 'blocked' | 'not-found' | 'invalid' | 'cancelled' | 'wait';
+export type FollowErrorCode = 'empty' | 'unsupported' | 'network' | 'blocked' | 'not-found' | 'invalid' | 'cancelled' | 'wait' | 'no-pob';
 export type FollowReply<T> = { ok: true; data: T } | { ok: false; code: FollowErrorCode; error: string };
 
 // What the main window sends to the Alt+B card: the whole build so Q/E can browse, plus the stage for the current level.

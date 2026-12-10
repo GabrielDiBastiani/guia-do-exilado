@@ -71,7 +71,7 @@ export interface PobBuildProfile {
 }
 
 // Followed build (Minha build tab): the same shape for every source; saved by the main process in userData/follow/<id>.json.
-export type FollowSourceKind = 'pob' | 'pobbin' | 'paste' | 'ninja' | 'maxroll' | 'mobalytics';
+export type FollowSourceKind = 'pob' | 'pobbin' | 'paste' | 'ninja' | 'maxroll' | 'mobalytics' | 'poevault';
 
 export interface FollowGem {
   name: string;

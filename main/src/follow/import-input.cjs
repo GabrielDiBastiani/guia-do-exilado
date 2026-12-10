@@ -18,6 +18,7 @@ const HOSTS = Object.freeze({
   maxroll: 'maxroll.gg',
   maxrollPlanner: 'planners.maxroll.gg',
   mobalytics: 'mobalytics.gg',
+  poevault: 'poe-vault.com',
   poe2db: 'poe2db.tw',
   pastebin: 'pastebin.com',
   rentry: 'rentry.co',
@@ -152,6 +153,12 @@ function mobalytics(seg) {
   return null;
 }
 
+// Class guides only (/poe2/<class>/<ascendancy>/<guide>); news and boss guides have no build.
+function poevault(seg) {
+  if (seg[0] !== 'poe2' || seg.length !== 4 || !seg.slice(1).every((s) => RE_ID.test(s))) return null;
+  return { kind: 'poevault-guide', url: `https://www.poe-vault.com/poe2/${seg.slice(1).join('/')}` };
+}
+
 function poe2db(seg) {
   const at = seg.indexOf('pob');
   const id = at >= 0 ? seg[at + 1] : null;
@@ -187,6 +194,7 @@ const BY_HOST = {
   [HOSTS.maxroll]: maxroll,
   [HOSTS.maxrollPlanner]: maxrollPlanner,
   [HOSTS.mobalytics]: mobalytics,
+  [HOSTS.poevault]: poevault,
   [HOSTS.poe2db]: poe2db,
   [HOSTS.pastebin]: pastebin,
   [HOSTS.rentry]: rentry,

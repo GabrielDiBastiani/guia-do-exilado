@@ -5,8 +5,8 @@ const { tr } = require('../app/lang.cjs');
 const MESSAGES = {
   empty: ['Cole um código do PoB ou o link de uma build.', 'Paste a PoB code or a build link.'],
   unsupported: [
-    'Esse link não é de um site aceito. Use pobb.in, poe.ninja, Maxroll, Mobalytics, poe2db, pastebin ou rentry, ou cole o código do PoB.',
-    'This link is not from a supported site. Use pobb.in, poe.ninja, Maxroll, Mobalytics, poe2db, pastebin or rentry, or paste the PoB code.',
+    'Esse link não é de um site aceito. Use pobb.in, poe.ninja, Maxroll, Mobalytics, PoE Vault, poe2db, pastebin ou rentry, ou cole o código do PoB.',
+    'This link is not from a supported site. Use pobb.in, poe.ninja, Maxroll, Mobalytics, PoE Vault, poe2db, pastebin or rentry, or paste the PoB code.',
   ],
   network: [
     'Não foi possível abrir a build agora. Confira a internet e tente de novo.',
@@ -23,6 +23,10 @@ const MESSAGES = {
   invalid: [
     'Não deu para ler essa build. Confira o código ou o link.',
     'Could not read this build. Check the code or the link.',
+  ],
+  'no-pob': [
+    'Esse guia não tem um link do Path of Building para importar. Abra o guia e siga por lá.',
+    'This guide has no Path of Building link to import. Open the guide and follow it there.',
   ],
   cancelled: ['Importação cancelada.', 'Import cancelled.'],
   wait: ['Espere alguns segundos para atualizar de novo.', 'Wait a few seconds to update again.'],
@@ -41,6 +45,7 @@ const CODES = new Set([
   'invalid',
   'cancelled',
   'wait',
+  'no-pob',
 ]);
 
 class FollowError extends Error {

@@ -11,7 +11,7 @@ const MAX_LEVEL = 100;
 // Caps so a huge build cannot grow past what loadBuild accepts.
 const MAX = { stages: 60, groups: 40, gems: 12, nodes: 3000, items: 40, mods: 40, text: 300, notes: 8000 };
 const RE_ID = /^[a-z0-9-]{1,64}$/;
-const SOURCE_KINDS = new Set(['pob', 'pobbin', 'paste', 'ninja', 'maxroll', 'mobalytics']);
+const SOURCE_KINDS = new Set(['pob', 'pobbin', 'paste', 'ninja', 'maxroll', 'mobalytics', 'poevault']);
 const LEVEL_FROM = new Set(['source', 'title']);
 const RE_SLOT =
   /^(?:weapon|offhand|helmet|body|gloves|boots|amulet|ring[123]|belt|flask\d|charm\d)$/;

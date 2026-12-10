@@ -6,6 +6,7 @@ const paste = require('./import-paste.cjs');
 const ninja = require('./import-ninja.cjs');
 const maxroll = require('./import-maxroll.cjs');
 const mobalytics = require('./import-mobalytics.cjs');
+const poevault = require('./import-poevault.cjs');
 
 function defaultDeps() {
   const net = require('./import-net.cjs');
@@ -46,6 +47,9 @@ async function importBuild(input, deps = defaultDeps()) {
     case 'mobalytics-build':
     case 'mobalytics-profile':
       build = await mobalytics.importMobalytics(target, opts, deps);
+      break;
+    case 'poevault-guide':
+      build = await poevault.importPoeVault(target, opts, deps);
       break;
     default:
       fail('unsupported');

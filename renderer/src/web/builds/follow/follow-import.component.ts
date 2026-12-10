@@ -116,7 +116,7 @@ export class FollowImportComponent {
   readonly showStatus = input(true);
   protected readonly text = signal('');
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
-  protected readonly sites = ['Path of Building', 'pobb.in', 'poe.ninja', 'Maxroll', 'Mobalytics', 'poe2db', 'pastebin', 'rentry'];
+  protected readonly sites = ['Path of Building', 'pobb.in', 'poe.ninja', 'Maxroll', 'Mobalytics', 'PoE Vault', 'poe2db', 'pastebin', 'rentry'];
 
   focus(): void {
     const el = this.field()?.nativeElement;

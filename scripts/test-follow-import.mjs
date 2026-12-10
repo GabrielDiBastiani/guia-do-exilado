@@ -738,6 +738,48 @@ same(
   'not-found',
   'guia do Maxroll sem planner',
 );
+// PoE Vault guides are articles: the build is the pobb.in link in the text, the guide stays as the source.
+same(kind('https://www.poe-vault.com/poe2/ranger/pathfinder/poison-build-guide'), 'poevault-guide', 'guia do PoE Vault');
+same(
+  input.classifyInput('poe-vault.com/poe2/witch/lich/beginner-witch-leveling-guide').url,
+  'https://www.poe-vault.com/poe2/witch/lich/beginner-witch-leveling-guide',
+  'guia do PoE Vault sem www',
+);
+for (const bad of ['https://www.poe-vault.com/poe2/', 'https://www.poe-vault.com/poe2/news/algo', 'https://www.poe-vault.com/poe2/guides/act-1-boss-guide', 'https://www.poe-vault.com/poe1/ranger/x/y'])
+  same(input.classifyInput(bad).error, 'unsupported', 'PoE Vault fora de guia de classe: ' + bad);
+const vaultAsked = [];
+const viaVault = await importBuild(
+  'https://www.poe-vault.com/poe2/ranger/pathfinder/poison-build-guide',
+  deps({
+    fetchText: async (url, o) => {
+      vaultAsked.push([url, o.hosts]);
+      return url.includes('poe-vault')
+        ? '<p>If you prefer to use Path of Building, <a href=\"https://pobb.in/BMQXD04oxptQ\">here</a></p>'
+        : pobCode;
+    },
+  }),
+);
+same(
+  [viaVault.source, vaultAsked],
+  [
+    { kind: 'poevault', url: 'https://www.poe-vault.com/poe2/ranger/pathfinder/poison-build-guide' },
+    [
+      ['https://www.poe-vault.com/poe2/ranger/pathfinder/poison-build-guide', ['poe-vault.com']],
+      ['https://pobb.in/BMQXD04oxptQ/raw', ['pobb.in']],
+    ],
+  ],
+  'importar guia do PoE Vault pelo link do pobb.in',
+);
+same(
+  await codeOf(() =>
+    importBuild(
+      'https://www.poe-vault.com/poe2/warrior/titan/stampede-build-guide',
+      deps({ fetchText: async () => '<p>sem PoB</p>' }),
+    ),
+  ),
+  'no-pob',
+  'guia do PoE Vault sem link do PoB',
+);
 // Public pages carry the build under userGeneratedDocumentBySlug (PAGE_STATE_JS maps each query to state.data).
 const pageShape = (f) =>
   f.field === 'userGeneratedDocumentBySlug' ? [[{ game: { documents: { userGeneratedDocumentBySlug: f.document } } }]] : f;
