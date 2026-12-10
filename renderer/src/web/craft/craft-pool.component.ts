@@ -104,6 +104,10 @@ export class CraftPoolComponent {
     this.state.say(this.i18n.t('craft.manualAdded', { mod: modText(res.added[0], this.state.lang()) }), 'ok');
   }
 
+  protected unknown(g: { rows: { row: CraftMod['row'] }[] }): boolean {
+    return g.rows.some((r) => r.row.unk);
+  }
+
   protected groupKey(g: { fam: string; gen: number }): string {
     return g.fam + '|' + g.gen;
   }

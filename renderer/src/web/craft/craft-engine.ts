@@ -3,6 +3,10 @@ import type { Action, ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow
 // PoE2 craft rules (patch 0.5.x). Pure functions.
 
 const MAX_PER_SIDE: Record<Rarity, number> = { normal: 0, magic: 1, rare: 3 };
+// Jewels hold up to 4 modifiers (2 prefixes + 2 suffixes).
+const JEWEL_RARE_PER_SIDE = 2;
+
+export const rareCap = (data: CraftClassData): number => (data.group === 'jewel' ? JEWEL_RARE_PER_SIDE : MAX_PER_SIDE.rare);
 
 // +1 suffix allowed; Limited to 1, cannot leave the socket.
 export const SERLE_FAM = 'SerlesTriumph';
@@ -22,7 +26,7 @@ export function sideBonus(item: CraftItem, gen: 1 | 2): number {
 
 // The shift applies to the rare cap; a magic item only loses its slot when the rare cap reaches 0 (not confirmed in game).
 export const sideMax = (item: CraftItem, gen: 1 | 2, rarity: Rarity = item.rarity): number => {
-  const rare = Math.max(0, MAX_PER_SIDE.rare + sideBonus(item, gen));
+  const rare = Math.max(0, (item.cap ?? MAX_PER_SIDE.rare) + sideBonus(item, gen));
   return rarity === 'rare' ? rare : Math.min(MAX_PER_SIDE[rarity], rare);
 };
 
@@ -71,9 +75,12 @@ export const OMENS: Omen[] = [
   { id: 'om-echoes', name: 'Omen of Abyssal Echoes', effect: 'echoes', actions: ['reveal'] },
 ];
 
-/** Desecration bones: the type depends on the class (armour = Rib, weapon = Jawbone, jewellery = Collarbone). */
+// Bone per class, from the PoE2DB bone pages: weapon or quiver = Jawbone, armour = Rib, amulet/ring/belt = Collarbone, jewel = Cranium (Preserved only).
 export function boneMaterials(data: CraftClassData): Material[] {
-  const part = data.group === 'jewellery' ? 'Collarbone' : data.group === 'weapon' ? 'Jawbone' : 'Rib';
+  // Classes without a desecrated pool on PoE2DB (Sceptres, Traps) get no bone.
+  if (!data.desecrated?.length) return [];
+  if (data.group === 'jewel') return [{ id: 'desecrate:Preserved Cranium', action: 'desecrate', name: 'Preserved Cranium', minLvl: 0, tier: 'normal' }];
+  const part = data.group === 'jewellery' ? 'Collarbone' : data.group === 'weapon' || data.kind === 'quiver' ? 'Jawbone' : 'Rib';
   const altered: Material[] = data.group === 'jewellery' && (data.sources ?? []).some((s) => s.id === 'otherworldly') ? [{ id: 'desecrate:Altered Collarbone', action: 'desecrate', name: 'Altered Collarbone', minLvl: 0, tier: 'corrupted', altered: true }] : [];
   return [
     { id: 'desecrate:Gnawed ' + part, action: 'desecrate', name: 'Gnawed ' + part, minLvl: 0, tier: 'lesser', maxIlvl: 64 },
@@ -117,9 +124,21 @@ export const FLUXES: Material[] = [
   { id: 'flux:chaos', action: 'flux', name: 'Void Flux', minLvl: 0, tier: 'normal', flux: { from: ['FireResistance', 'ColdResistance', 'LightningResistance'], to: 'ChaosResistance' } },
 ];
 
-export const maxSockets = (data: CraftClassData): number => (data.kind === 'body' || data.kind === 'bow' ? 3 : data.kind === 'shield' || data.kind === 'gloves' ? 2 : /staff|mace|spear|crossbow|sword|axe/.test(data.kind) ? 3 : 0);
+// Starting sockets: two-hand weapons and body armours 2, other weapons and armour pieces 1; one more is allowed (corruption). Not confirmed in game per class.
+const TWO_HAND = new Set(['bow', 'crossbow', 'quarterstaff', 'staff', 'talisman', 'axe2', 'mace2', 'sword2']);
+const TWO_SOCKETS = new Set([...TWO_HAND, 'body']);
+const NO_SOCKETS = new Set(['ring', 'amulet', 'belt', 'quiver', 'jewel']);
 
-export const defaultSockets = (data: CraftClassData): number => (data.kind === 'body' || data.kind === 'bow' ? 2 : data.kind === 'shield' || data.kind === 'gloves' ? 1 : 0);
+export type CraftCategory = 'weapon1' | 'weapon2' | 'offhand' | 'armour' | 'jewellery' | 'jewel';
+export const CATEGORIES: CraftCategory[] = ['weapon1', 'weapon2', 'offhand', 'armour', 'jewellery', 'jewel'];
+export const categoryOf = (c: { group: string; kind: string }): CraftCategory => (c.group === 'weapon' ? (TWO_HAND.has(c.kind) ? 'weapon2' : 'weapon1') : (c.group as CraftCategory));
+
+export const defaultSockets = (data: CraftClassData): number => (NO_SOCKETS.has(data.kind) || data.group === 'jewel' ? 0 : TWO_SOCKETS.has(data.kind) ? 2 : 1);
+
+export const maxSockets = (data: CraftClassData): number => {
+  const n = defaultSockets(data);
+  return n ? n + 1 : 0;
+};
 
 export function socketMaterials(data: CraftClassData): Material[] {
   return (data.sockets ?? []).map((s, i) => {

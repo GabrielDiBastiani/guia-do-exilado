@@ -8,25 +8,72 @@ const outDir = path.join(root, 'renderer', 'public', 'data', 'craft');
 const UA = 'Mozilla/5.0 (compatible; guia-do-exilado-import; +https://github.com/zahduk/guia-do-exilado)';
 
 export const CLASSES = [
+  // One-hand weapons
+  { slug: 'Claws', group: 'weapon', kind: 'claw' },
+  { slug: 'Daggers', group: 'weapon', kind: 'dagger' },
+  { slug: 'Flails', group: 'weapon', kind: 'flail' },
+  { slug: 'One_Hand_Axes', group: 'weapon', kind: 'axe1' },
+  { slug: 'One_Hand_Maces', group: 'weapon', kind: 'mace1' },
+  { slug: 'One_Hand_Swords', group: 'weapon', kind: 'sword1' },
+  { slug: 'Spears', group: 'weapon', kind: 'spear' },
+  { slug: 'Wands', group: 'weapon', kind: 'wand' },
+  { slug: 'Sceptres', group: 'weapon', kind: 'sceptre' },
+  // Two-hand weapons
   { slug: 'Bows', group: 'weapon', kind: 'bow' },
-  { slug: 'Rings', group: 'jewellery', kind: 'ring' },
-  { slug: 'Amulets', group: 'jewellery', kind: 'amulet' },
-  { slug: 'Belts', group: 'jewellery', kind: 'belt' },
+  { slug: 'Crossbows', group: 'weapon', kind: 'crossbow' },
+  { slug: 'Quarterstaves', group: 'weapon', kind: 'quarterstaff' },
+  { slug: 'Staves', group: 'weapon', kind: 'staff' },
+  { slug: 'Talismans', group: 'weapon', kind: 'talisman' },
+  { slug: 'Traps', group: 'weapon', kind: 'trap' },
+  { slug: 'Two_Hand_Axes', group: 'weapon', kind: 'axe2' },
+  { slug: 'Two_Hand_Maces', group: 'weapon', kind: 'mace2' },
+  { slug: 'Two_Hand_Swords', group: 'weapon', kind: 'sword2' },
+  // Off-hand
+  { slug: 'Shields_str', group: 'offhand', kind: 'shield', attr: 'str' },
+  { slug: 'Shields_str_dex', group: 'offhand', kind: 'shield', attr: 'str_dex' },
+  { slug: 'Shields_str_int', group: 'offhand', kind: 'shield', attr: 'str_int' },
+  { slug: 'Bucklers', group: 'offhand', kind: 'buckler' },
+  { slug: 'Foci', group: 'offhand', kind: 'focus' },
+  { slug: 'Quivers', group: 'offhand', kind: 'quiver' },
+  // Armour
+  { slug: 'Helmets_str', group: 'armour', kind: 'helmet', attr: 'str' },
+  { slug: 'Helmets_dex', group: 'armour', kind: 'helmet', attr: 'dex' },
+  { slug: 'Helmets_int', group: 'armour', kind: 'helmet', attr: 'int' },
+  { slug: 'Helmets_str_dex', group: 'armour', kind: 'helmet', attr: 'str_dex' },
+  { slug: 'Helmets_str_int', group: 'armour', kind: 'helmet', attr: 'str_int' },
+  { slug: 'Helmets_dex_int', group: 'armour', kind: 'helmet', attr: 'dex_int' },
   { slug: 'Body_Armours_str', group: 'armour', kind: 'body', attr: 'str' },
   { slug: 'Body_Armours_dex', group: 'armour', kind: 'body', attr: 'dex' },
   { slug: 'Body_Armours_int', group: 'armour', kind: 'body', attr: 'int' },
   { slug: 'Body_Armours_str_dex', group: 'armour', kind: 'body', attr: 'str_dex' },
   { slug: 'Body_Armours_str_int', group: 'armour', kind: 'body', attr: 'str_int' },
   { slug: 'Body_Armours_dex_int', group: 'armour', kind: 'body', attr: 'dex_int' },
-  { slug: 'Shields_str', group: 'offhand', kind: 'shield', attr: 'str' },
-  { slug: 'Shields_str_dex', group: 'offhand', kind: 'shield', attr: 'str_dex' },
-  { slug: 'Shields_str_int', group: 'offhand', kind: 'shield', attr: 'str_int' },
+  { slug: 'Body_Armours_str_dex_int', group: 'armour', kind: 'body', attr: 'str_dex_int' },
   { slug: 'Gloves_str', group: 'armour', kind: 'gloves', attr: 'str' },
   { slug: 'Gloves_dex', group: 'armour', kind: 'gloves', attr: 'dex' },
   { slug: 'Gloves_int', group: 'armour', kind: 'gloves', attr: 'int' },
   { slug: 'Gloves_str_dex', group: 'armour', kind: 'gloves', attr: 'str_dex' },
   { slug: 'Gloves_str_int', group: 'armour', kind: 'gloves', attr: 'str_int' },
   { slug: 'Gloves_dex_int', group: 'armour', kind: 'gloves', attr: 'dex_int' },
+  { slug: 'Boots_str', group: 'armour', kind: 'boots', attr: 'str' },
+  { slug: 'Boots_dex', group: 'armour', kind: 'boots', attr: 'dex' },
+  { slug: 'Boots_int', group: 'armour', kind: 'boots', attr: 'int' },
+  { slug: 'Boots_str_dex', group: 'armour', kind: 'boots', attr: 'str_dex' },
+  { slug: 'Boots_str_int', group: 'armour', kind: 'boots', attr: 'str_int' },
+  { slug: 'Boots_dex_int', group: 'armour', kind: 'boots', attr: 'dex_int' },
+  // Jewellery
+  { slug: 'Rings', group: 'jewellery', kind: 'ring' },
+  { slug: 'Amulets', group: 'jewellery', kind: 'amulet' },
+  { slug: 'Belts', group: 'jewellery', kind: 'belt' },
+  // Jewels
+  { slug: 'Ruby', group: 'jewel', kind: 'jewel' },
+  { slug: 'Emerald', group: 'jewel', kind: 'jewel' },
+  { slug: 'Sapphire', group: 'jewel', kind: 'jewel' },
+  { slug: 'Diamond', group: 'jewel', kind: 'jewel' },
+  { slug: 'Time-Lost_Ruby', group: 'jewel', kind: 'jewel' },
+  { slug: 'Time-Lost_Emerald', group: 'jewel', kind: 'jewel' },
+  { slug: 'Time-Lost_Sapphire', group: 'jewel', kind: 'jewel' },
+  { slug: 'Time-Lost_Diamond', group: 'jewel', kind: 'jewel' },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -104,6 +151,8 @@ function modRow(r, pt, src) {
     pt: pt ? text(pt.str) : '',
   };
   if (src === 'normal') out.name = { en: r.Name, pt: pt?.Name ?? r.Name };
+  // PoE2DB writes a bare number 1 (real weights come as strings) when it has no weight for the modifier.
+  if (src === 'normal' && r.DropChance === 1) out.unk = true;
   if (src === 'desecrated') out.lord = (tagsOf(r).find((t) => /_mod$/.test(t)) ?? '').replace(/_mod$/, '');
   if (src === 'desecrated') out.name = { en: r.Name, pt: pt?.Name ?? r.Name };
   if (src === 'socket') {
@@ -134,7 +183,7 @@ function zip(en, pt, src, filter) {
 }
 
 function bases(html, slug) {
-  const m = new RegExp(`id="(${slug}Item|[A-Za-z]+BaseItem)"`).exec(html);
+  const m = new RegExp(`id="(${slug.replace(/_/g, '')}Item|[A-Za-z]+BaseItem)"`).exec(html);
   const start = m ? m.index : -1;
   if (start < 0) return [];
   const end = html.indexOf('id="ModifiersCalc"', start);
@@ -155,6 +204,13 @@ function bases(html, slug) {
     .filter(Boolean);
 }
 
+// Jewel pages describe a single base: name from the page title, picture from og:image.
+function jewelBase(html) {
+  const name = text(/<title>([^<]+?) - PoE2DB/.exec(html)?.[1] ?? '');
+  const img = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1] ?? '';
+  return name ? [{ name, img, props: [], req: '', lvl: 0, implicit: [] }] : [];
+}
+
 function socketRows(en, pt) {
   return en.map((r, i) => ({
     name: { en: linkName(r.Name), pt: pt[i] ? linkName(pt[i].Name) : linkName(r.Name) },
@@ -164,12 +220,38 @@ function socketRows(en, pt) {
   }));
 }
 
-// The class pages leave out augments listed for "Weapon" or "Martial Weapon, Wand or Staff" (Thrud's Might, Jiquani's...): the Augment page fills them in.
+// The class pages leave out augments listed for "Weapon" or "Martial Weapon, Wand or Staff" (Thrud's Might, Jiquani's...): the Augment page fills them in,
+// using its labels ("Martial Weapon:", "One Hand Mace or Quarterstaff:") split on ", | or | and ".
+const ALL = ['All Equipment'];
+const ARMOUR = ['Armour', ...ALL];
+const MARTIAL = ['Weapon', 'Martial Weapon', ...ALL];
+const CASTER = ['Weapon', 'Caster Weapon', ...ALL];
 const AUGMENT_SLOTS = {
-  bow: ['Weapon', 'Martial Weapon', 'Bow', 'Bows', 'All Equipment'],
-  body: ['Armour', 'Body Armour', 'Body Armours', 'All Equipment'],
-  shield: ['Armour', 'Shield', 'Shields', 'All Equipment'],
-  gloves: ['Armour', 'Gloves', 'All Equipment'],
+  claw: [...MARTIAL, 'Claws', 'Claw'],
+  dagger: [...MARTIAL, 'Daggers', 'Dagger'],
+  flail: [...MARTIAL, 'Flails', 'Flail'],
+  axe1: [...MARTIAL, 'One Hand Axes', 'One Hand Axe'],
+  mace1: [...MARTIAL, 'One Hand Maces', 'One Hand Mace'],
+  sword1: [...MARTIAL, 'One Hand Swords', 'One Hand Sword'],
+  spear: [...MARTIAL, 'Spears', 'Spear'],
+  wand: [...CASTER, 'Wand', 'Wands'],
+  sceptre: [...CASTER, 'Sceptres', 'Sceptre'],
+  bow: [...MARTIAL, 'Bows', 'Bow'],
+  crossbow: [...MARTIAL, 'Crossbows', 'Crossbow'],
+  quarterstaff: [...MARTIAL, 'Quarterstaves', 'Quarterstaff'],
+  staff: [...CASTER, 'Staff', 'Staves'],
+  talisman: [...MARTIAL, 'Talismans', 'Talisman'],
+  trap: [...MARTIAL, 'Traps', 'Trap'],
+  axe2: [...MARTIAL, 'Two Hand Axes', 'Two Hand Axe'],
+  mace2: [...MARTIAL, 'Two Hand Maces', 'Two Hand Mace'],
+  sword2: [...MARTIAL, 'Two Hand Swords', 'Two Hand Sword'],
+  shield: [...ARMOUR, 'Shield', 'Shields'],
+  buckler: [...ARMOUR, 'Buckler', 'Bucklers'],
+  focus: [...ARMOUR, 'Focus', 'Foci'],
+  body: [...ARMOUR, 'Body Armour', 'Body Armours'],
+  helmet: [...ARMOUR, 'Helmet', 'Helmets'],
+  gloves: [...ARMOUR, 'Gloves'],
+  boots: [...ARMOUR, 'Boots'],
 };
 
 function augmentCards(html) {
@@ -284,15 +366,16 @@ async function build(cls) {
   const [us, pt] = await Promise.all([page('us', cls.slug), page('pt', cls.slug)]);
   const en = modsView(us);
   const br = modsView(pt);
-  const enBases = bases(us, cls.slug);
-  const ptBases = bases(pt, cls.slug);
+  const enBases = cls.group === 'jewel' ? jewelBase(us) : bases(us, cls.slug);
+  const ptBases = cls.group === 'jewel' ? jewelBase(pt) : bases(pt, cls.slug);
   const data = {
     slug: cls.slug,
     group: cls.group,
     kind: cls.kind,
     attr: cls.attr ?? '',
     code: en.opt?.ItemClassesCode ?? '',
-    title: classTitle(cls),
+    // Jewel pages are one base each (Ruby, Time-Lost Ruby...): the base name is the title.
+    title: cls.group === 'jewel' && enBases[0] ? { en: enBases[0].name, pt: ptBases[0]?.name ?? enBases[0].name } : classTitle(cls),
     bases: enBases.map((b, i) => ({ ...b, pt: ptBases[i]?.name ?? b.name, ptProps: ptBases[i]?.props ?? b.props, ptImplicit: ptBases[i]?.implicit ?? b.implicit })),
     mods: zip(en.normal ?? [], br.normal ?? [], 'normal', (r) => Number(r.DropChance) > 0 && ['1', '2'].includes(String(r.ModGenerationTypeID))),
     essences: [],
@@ -301,6 +384,8 @@ async function build(cls) {
     sockets: socketRows(en.socketable ?? [], br.socketable ?? []),
     sources: sources(en, br),
   };
+  // A class with no real weight at all rolls every modifier evenly: nothing to flag there.
+  if (!data.mods.some((r) => r.w > 1)) for (const r of data.mods) delete r.unk;
   const ess = zip([...(en.essence ?? []), ...(en.perfect_essence ?? [])], [...(br.essence ?? []), ...(br.perfect_essence ?? [])], 'essence');
   data.essences = ess.filter((r) => !r.alloy);
   data.alloys = ess.filter((r) => r.alloy);

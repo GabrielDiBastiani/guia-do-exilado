@@ -29,6 +29,8 @@ export interface CraftRow {
   removes?: boolean;
   req?: number;
   items?: string[];
+  /** PoE2DB has no weight for this modifier yet (placeholder 1). */
+  unk?: boolean;
 }
 
 export interface CraftClassData {
@@ -91,6 +93,8 @@ export interface CraftItem {
   corrupted?: boolean;
   sockets: number;
   socketed: CraftSocket[];
+  /** Rare prefixes/suffixes per side before implicits and runes (3; jewels 2). */
+  cap?: number;
 }
 
 export type Action = 'transmute' | 'augment' | 'regal' | 'alchemy' | 'chaos' | 'exalt' | 'annul' | 'divine' | 'fracture' | 'essence' | 'desecrate' | 'flux' | 'socket';

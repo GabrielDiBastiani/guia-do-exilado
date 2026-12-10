@@ -118,7 +118,11 @@
             <button class="gr" (click)="toggleGroup(groupKey(g))" [attr.aria-expanded]="state.open().has(groupKey(g))">
               <span class="car">{{ state.open().has(groupKey(g)) ? '⌄' : '›' }}</span>
               <span class="gt">{{ groupText(g) }}</span>
-              <span class="gc">{{ g.onItem ? ('craft.onItem' | t) : g.chance ? pct(g.chance) : '—' }}</span>
+              @if (!g.onItem && unknown(g)) {
+                <span class="gc unk" [title]="'craft.unknownWeightTip' | t">{{ 'craft.unknownWeight' | t }}</span>
+              } @else {
+                <span class="gc">{{ g.onItem ? ('craft.onItem' | t) : g.chance ? pct(g.chance) : '—' }}</span>
+              }
             </button>
             @if (state.open().has(groupKey(g))) {
               <table class="tt">
@@ -128,8 +132,8 @@
                     <tr [class.off]="!r.chance">
                       <td>T{{ tierNo(r.row) }}</td>
                       <td>{{ r.row.lvl }}</td>
-                      <td>{{ r.row.w }}</td>
-                      <td>{{ r.chance ? pct(r.chance) : '—' }}</td>
+                      <td [title]="r.row.unk ? ('craft.unknownWeightTip' | t) : ''">{{ r.row.unk ? '?' : r.row.w }}</td>
+                      <td>{{ r.row.unk ? '?' : r.chance ? pct(r.chance) : '—' }}</td>
                       <td class="add">
                         <button type="button" [disabled]="g.onItem || !!state.item()?.corrupted || r.row.lvl > (state.item()?.ilvl ?? 0)" [title]="'craft.addToItem' | t" [attr.aria-label]="('craft.addToItem' | t) + ': ' + state.rowText(r.row)" (click)="addToItem(r.row)">+</button>
                       </td>
