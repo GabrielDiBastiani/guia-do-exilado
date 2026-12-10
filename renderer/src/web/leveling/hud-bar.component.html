@@ -28,7 +28,7 @@
         <app-icon name="plus" [size]="16" [stroke]="2.2" class="opt-ic" />
         <span class="txt">{{ o.text }}</span>
         @if (o.reward.length) {
-          <app-reward-line [items]="o.reward" [iconSize]="16" [compact]="true" />
+          <app-reward-line [items]="o.reward" [iconSize]="16" [compact]="!o.league" />
         }
       </span>
     }

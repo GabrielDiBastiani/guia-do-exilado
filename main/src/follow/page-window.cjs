@@ -1,5 +1,6 @@
 'use strict';
-// Hidden app window for the build sites that only answer a real browser (Cloudflare): mobalytics.gg and poe.ninja.
+// Hidden app window for the build sites that only answer a real browser (Cloudflare): mobalytics.gg and poe.ninja;
+// also PoE Vault's planner, which writes the build into its own address once the page runs.
 // Its own session blocks every request outside the site; a Cloudflare check shows the window so the player solves it.
 const { HOSTS } = require('./import-input.cjs');
 const { MAX_BYTES } = require('./import-net.cjs');
@@ -10,6 +11,8 @@ const CHALLENGE_HOST = 'challenges.cloudflare.com';
 const SITES = {
   ninja: { partition: 'persist:follow-ninja', hosts: [HOSTS.ninja] },
   mobalytics: { partition: 'persist:follow-mobalytics', hosts: [HOSTS.mobalytics] },
+  // The planner reads its tree and gem data from wp.icy-veins.com (same owner).
+  poevault: { partition: 'persist:follow-poevault', hosts: [HOSTS.poevault, HOSTS.poevaultData] },
 };
 const HIDDEN_TIMEOUT_MS = 30000;
 const CHALLENGE_TIMEOUT_MS = 180000;
@@ -143,8 +146,8 @@ async function exec(state, js) {
   }
 }
 
-// Repeats step() until it returns a value; the window appears while Cloudflare asks for a check.
-async function until(state, step) {
+// Repeats step() until it returns a value; the window appears while Cloudflare asks for a check (silent: gives up instead).
+async function until(state, step, silent = false) {
   let deadline = Date.now() + HIDDEN_TIMEOUT_MS;
   for (;;) {
     if (state.closedByUser) fail('cancelled');
@@ -156,6 +159,7 @@ async function until(state, step) {
       deadline = Math.min(deadline, state.loadedAt + LOADED_GRACE_MS);
     }
     if (!state.shown && (await exec(state, CHALLENGE_JS)) === true) {
+      if (silent) fail('blocked');
       state.shown = true;
       deadline = Date.now() + CHALLENGE_TIMEOUT_MS;
       state.win.center();
@@ -169,7 +173,7 @@ async function until(state, step) {
 }
 
 // Same-origin GET from inside the site's page → { status, body }.
-async function pageFetch(siteKey, pageUrl, path) {
+async function pageFetch(siteKey, pageUrl, path, { silent = false } = {}) {
   if (!urlOk(pageUrl, SITES[siteKey].hosts) || !String(path).startsWith('/')) fail('unsupported');
   return inWindow(siteKey, async (state) => {
     state.win.loadURL(pageUrl).catch(() => {});
@@ -179,7 +183,7 @@ async function pageFetch(siteKey, pageUrl, path) {
       const body = await r.text();
       return { status: r.status, body: body.length > ${MAX_BYTES} ? '' : body, tooBig: body.length > ${MAX_BYTES} };
     })()`;
-    const res = await until(state, () => exec(state, js));
+    const res = await until(state, () => exec(state, js), silent);
     // Checked here too: the page's own code could answer anything.
     const body = String(res.body || '');
     if (res.tooBig || body.length > MAX_BYTES) fail('invalid');
@@ -230,7 +234,7 @@ function pickFrom(texts, pick) {
 }
 
 // Loads the page and returns pick(json) from the page state (stateJs) or from a captured API reply (capture(url)).
-async function pageCapture(siteKey, pageUrl, { stateJs, pick, capture }) {
+async function pageCapture(siteKey, pageUrl, { stateJs, pick, capture, silent = false }) {
   if (!urlOk(pageUrl, SITES[siteKey].hosts)) fail('unsupported');
   return inWindow(siteKey, async (state) => {
     const bodies = [];
@@ -246,7 +250,7 @@ async function pageCapture(siteKey, pageUrl, { stateJs, pick, capture }) {
       // The page is there: running out of time now means the build is missing or private.
       state.loaded = true;
       return pickFrom([pageState], pick);
-    });
+    }, silent);
   });
 }
 

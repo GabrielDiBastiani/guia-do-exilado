@@ -135,6 +135,38 @@ same(stage.enteredStage(mob, 15, 16, acts), null, 'subir dentro da etapa não av
 same(stage.enteredStage(mob, null, 15, acts), null, 'primeiro nível lido não avisa');
 same(stage.enteredStage(mob, 30, 29, acts), null, 'nível menor (outro personagem) não avisa');
 
+// --- act entered (log areas) and the endgame stage ---
+same(model.levelHints('Act 4+'), { level: null, act: 4 }, '"Act 4+" é o ato 4, não o nível 4');
+same(model.levelHints('Level 29-58+ (Act 3+)'), { level: 29, act: 3 }, 'nível e ato juntos');
+same(
+  ['g2_town', 'G3_1', 'P1_2', 'MapBluff', 'g_endgame_town', 'HideoutFelled', 'Abyss_1', ''].map(stage.areaAct),
+  [2, 3, 5, 9, 9, null, null, null],
+  'ato de cada área (interlúdio = 5, mapas e cidade do endgame = endgame)',
+);
+same(stage.currentStageIndex(mob, { level: 70, act: 4 }, acts), 3, 'nível 70 ainda na campanha: etapa do 59+');
+same(stage.currentStageIndex(mob, { level: 70, act: 9 }, acts), 4, 'no endgame: primeira etapa de endgame sem nível');
+same(stage.enteredStage(mob, { level: 70, act: 5 }, { level: 70, act: 9 }, acts), 4, 'entrar no endgame avisa');
+same(stage.enteredStage(mob, { level: 70, act: 9 }, { level: 71, act: 9 }, acts), null, 'subir de nível no endgame não avisa de novo');
+const vault = [mk('Act 1'), mk('Act 2'), mk('Act 3'), mk('Act 4+'), mk('Early Endgame'), mk('Endgame')];
+same(
+  [{ level: 20, act: 1 }, { level: 12, act: 2 }, { level: 40, act: 3 }, { level: 44, act: 4 }, { level: 55, act: 5 }, { level: 66, act: 9 }].map((p) => stage.currentStageIndex(vault, p, acts)),
+  [0, 1, 2, 3, 3, 4],
+  'etapa pelo ato em que o personagem entrou (não pelo nível)',
+);
+same([4, 13, 28, 41].map((lv) => stage.currentStageIndex(vault, lv, acts)), [0, 1, 2, 3], 'sem área lida: ato pelo nível, como antes');
+same(stage.enteredStage(vault, { level: 14, act: 1 }, { level: 14, act: 2 }, acts), 1, 'entrar no ato 2 avisa');
+same(stage.enteredStage(vault, { level: 14, act: 1 }, { level: 15, act: 1 }, acts), null, 'nível sem trocar de ato não avisa numa build por ato');
+const maxroll = [mk('Campaign: Act 4'), mk('Campaign: Act 5 / End of Campaign'), mk('Maps', { level: 65 })];
+same([{ level: 50, act: 4 }, { level: 52, act: 5 }, { level: 66, act: 9 }].map((p) => stage.currentStageIndex(maxroll, p, acts)), [0, 1, 2], 'ato 5 = interlúdios');
+const twoEnd = [mk('Act 1'), mk('ENDGAME (FULL LIFE)'), mk('ENDGAME (LOW LIFE)')];
+same(stage.currentStageIndex(twoEnd, { level: 80, act: 9 }, acts), 1, 'só a primeira etapa de endgame avança sozinha');
+const late = [mk('Act 1'), mk('Early Endgame'), mk('Level 90+')];
+same([{ level: 70, act: 9 }, { level: 92, act: 9 }].map((p) => stage.currentStageIndex(late, p, acts)), [1, 2], 'etapa de endgame não fica na frente de uma etapa de nível depois dela');
+const swap = [mk('Do 52 ao 58'), mk('59+'), mk('59+ Flameblast Swap (Opcional)')];
+same(stage.currentStageIndex(swap, 60, acts), 1, 'mesmo nível: a etapa opcional não toma o lugar da principal');
+const seq = [mk('Campaign: Level 2: Clearfell'), mk('Campaign: Level 3: Defeat Devourer'), mk('Campaign: Level 3 to 5')];
+same(stage.currentStageIndex(seq, 4, acts), 2, 'mesmo nível em sequência: vale a última');
+
 // --- what changed between stages ---
 const a = { ...mk('a'), groups: [{ label: '', enabled: true, gems: [{ name: 'Ice Shot', support: false, level: 1, gameId: '' }, { name: 'Pierce I', support: true, level: 1, gameId: '' }] }], tree: { version: '0_5', nodes: [1, 2] } };
 const b = { ...mk('b'), groups: [{ label: '', enabled: true, gems: [{ name: 'Ice Shot', support: false, level: 1, gameId: '' }, { name: 'Chain', support: true, level: 1, gameId: '' }] }], tree: { version: '0_5', nodes: [1, 2, 3, 4] } };

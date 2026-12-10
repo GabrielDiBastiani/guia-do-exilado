@@ -972,6 +972,8 @@ export interface FollowCardState {
   level: number | null;
   // Start level of each stage (null = unknown), same order as build.stages.
   starts: (number | null)[];
+  // Stage the character is at (level and act entered); missing in older states: worked out from the levels.
+  here?: number;
 }
 
 // Shown for a few seconds when a level-up enters a new stage.

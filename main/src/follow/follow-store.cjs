@@ -94,7 +94,9 @@ function cleanStage(s) {
 
 function cleanPob(p) {
   if (!isObj(p) || !str(p.profileId, 80) || !str(p.xmlPath, 1000) || !/\.xml$/i.test(p.xmlPath)) return null;
-  return { profileId: p.profileId, xmlPath: p.xmlPath, mtimeMs: Number.isFinite(p.mtimeMs) ? p.mtimeMs : 0 };
+  const out = { profileId: p.profileId, xmlPath: p.xmlPath, mtimeMs: Number.isFinite(p.mtimeMs) ? p.mtimeMs : 0 };
+  // The player changed the PoB file in PoB2: the check-on-start must not replace it.
+  return p.edited === true ? { ...out, edited: true } : out;
 }
 
 // null when the data is not a followed build of this format.

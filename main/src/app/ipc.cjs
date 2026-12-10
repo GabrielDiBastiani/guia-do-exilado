@@ -47,7 +47,7 @@ function registerAppIpc() {
     if (!next || typeof next !== 'object' || Array.isArray(next)) return false;
     // The HUD position is saved by the main process on drag end; the UI's copy must not restore the old one.
     if (prev?.hud?.pos && next.hud && typeof next.hud === 'object') {
-      next.hud = { ...next.hud, pos: prev.hud.pos, posH: prev.hud.posH, posV: prev.hud.posV };
+      next.hud = { ...next.hud, pos: prev.hud.pos, posH: prev.hud.posH, posW: prev.hud.posW, posV: prev.hud.posV };
     }
     if (next.layouts && typeof next.layouts === 'object') next.layouts = { ...next.layouts, pos: prev?.layouts?.pos ?? null, pinned: prev?.layouts?.pinned === true };
     // --- slot: gems ---

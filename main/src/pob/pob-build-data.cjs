@@ -207,7 +207,9 @@ function parseNotes(xml) {
 function parseBuildMeta(xml) {
   const b = block(xml, 'Build');
   const a = b ? b.attrs : {};
-  return { className: a.className || '', ascendClassName: a.ascendClassName || '', level: numberOr(a.level, 0), targetVersion: a.targetVersion || '' };
+  // PoB writes "None" when the character has no ascendancy yet.
+  const asc = /^none$/i.test(a.ascendClassName || '') ? '' : a.ascendClassName || '';
+  return { className: a.className || '', ascendClassName: asc, level: numberOr(a.level, 0), targetVersion: a.targetVersion || '' };
 }
 
 function isPobXml(xml) {

@@ -91,7 +91,10 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
     return n ? Math.max(0, Math.min(n - 1, cur)) : -1;
   });
   protected readonly stage = computed(() => this.stages()[this.index()] ?? null);
-  protected readonly here = computed(() => this.index() === levelStageIndex(this.starts(), this.level()));
+  protected readonly here = computed(() => {
+    const at = this.state()?.here;
+    return this.index() === (at != null && at >= 0 ? at : levelStageIndex(this.starts(), this.level()));
+  });
   protected readonly start = computed(() => this.starts()[this.index()] ?? null);
   protected readonly end = computed(() => {
     const next = nextStart(this.starts(), this.index());

@@ -110,6 +110,7 @@ function registerNoticeIpc() {
     if (cfg?.enabled === false || cfg?.notify === false) return;
     const clean = cleanFollowNotice(notice);
     if (!clean) return dlog('aviso: recusado');
+    dlog('aviso de etapa: pedido', { nivel: clean.level, deNivel: clean.fromLevel });
     showNotice((win) => overlays.send(win, 'follow:notice', clean)).catch((err) => dlog('aviso: erro', { msg: err.message }));
   });
   ipcMain.on('follow:notice-size', (e, width, height) => {

@@ -13,14 +13,16 @@ const followPob = require('./follow-pob.cjs');
 // Loaded on use: it needs a running Electron app, and this module also loads in plain Node checks.
 const overlays = () => require('../windowing/overlays.cjs');
 const store = require('./follow-store.cjs');
-const { importBuild } = require('./follow-import.cjs');
-const { canRefresh } = require('./import-input.cjs');
+const { importBuild, silentDeps } = require('./follow-import.cjs');
+const { canRefresh, classifyInput } = require('./import-input.cjs');
 const { FollowError, fail, toReply } = require('./follow-errors.cjs');
 
 const MAX_POB_BYTES = 16 * 1024 * 1024;
 const WATCH_MS = 1500;
 // poe.ninja asks apps not to hammer its character pages: one refresh per click, with a gap.
 const REFRESH_GAP_MS = 30000;
+// Check-on-start waits for the app to settle (log reading, overlays) before going online.
+const START_CHECK_DELAY_MS = 8000;
 
 let importing = false;
 let lastRefresh = 0;
@@ -121,12 +123,12 @@ function sameAsSaved(build) {
   return withPobXml({ ...build, id: known.id, stages }, pobXmlOf(build));
 }
 
-async function importAndFollow(input) {
+async function importAndFollow(input, deps) {
   if (importing) fail('busy');
   importing = true;
   const started = generation;
   try {
-    const imported = sameAsSaved(await importBuild(input));
+    const imported = sameAsSaved(await importBuild(input, deps));
     // Checked before writing the PoB file, so a cancelled import leaves nothing behind.
     if (started !== generation) fail('cancelled');
     const build = withPobFile(imported);
@@ -135,6 +137,36 @@ async function importAndFollow(input) {
     return build;
   } finally {
     importing = false;
+  }
+}
+
+// Builds from a link, not changed by the player in PoB2; pasted codes and Upgrader builds update from their file.
+function checksOnStart(build) {
+  return Boolean(build?.source?.url) && !build.pob?.edited && !classifyInput(build.source.url).error;
+}
+
+// Key order differs between a fresh import and the saved file: compared with sorted keys.
+const sorted = (v) =>
+  Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
+const contentOf = (b) => JSON.stringify(sorted([b.name, b.className, b.ascendancy, b.notes, b.stages]));
+
+// App start: the followed build is imported again from its link without any window; a failure keeps the saved one.
+// Catches site updates and importer fixes (e.g. weapon set points) without "stop and follow again".
+async function checkOnStart() {
+  const before = activeBuild();
+  if (!checksOnStart(before) || importing) return;
+  const started = generation;
+  lastRefresh = Date.now();
+  try {
+    const fresh = sameAsSaved(await importBuild(before.source.url, silentDeps()));
+    // A build the player is importing right now wins: following this one would cancel it.
+    if (importing || started !== generation || activeId() !== before.id || fresh.id !== before.id) return;
+    if (contentOf(fresh) === contentOf(before)) return dlog('seguir build: conferida ao abrir, sem mudança', { fonte: before.source.kind });
+    const build = withPobFile({ ...fresh, importedAt: before.importedAt });
+    follow(build);
+    dlog('seguir build: atualizada ao abrir', { fonte: build.source.kind, etapas: build.stages.length });
+  } catch (err) {
+    dlog('seguir build: conferência ao abrir falhou, mantida a salva', { code: err instanceof FollowError ? err.code : 'error' });
   }
 }
 
@@ -192,7 +224,8 @@ function refreshed(build) {
   const pob = readPob(file);
   if (!pob) return build;
   try {
-    const next = followPob.refreshFromXml(build, pob.xml, pob.mtimeMs);
+    const read = followPob.refreshFromXml(build, pob.xml, pob.mtimeMs);
+    const next = { ...read, pob: { ...read.pob, edited: true } };
     store.saveBuild(next);
     dlog('seguir build: PoB editado, etapas lidas de novo', { etapas: next.stages.length });
     return next;
@@ -290,6 +323,7 @@ function stop() {
 function registerFollowIpc() {
   store.initFollowStore(path.join(app.getPath('userData'), 'follow'));
   pobDir = path.join(app.getPath('userData'), 'pob-builds');
+  setTimeout(() => void checkOnStart(), START_CHECK_DELAY_MS);
   ipcMain.handle('follow:import', (e, input) =>
     fromMain(e) ? reply(() => importAndFollow(input)) : reply(() => fail('invalid')),
   );
@@ -309,4 +343,4 @@ function registerFollowIpc() {
   });
 }
 
-Object.assign(exports, { registerFollowIpc, followBuildData, activeBuild });
+Object.assign(exports, { registerFollowIpc, followBuildData, activeBuild, checksOnStart });

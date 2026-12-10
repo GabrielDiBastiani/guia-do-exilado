@@ -46,8 +46,8 @@ export class HudSyncService {
     const focusInfo = focus ? this.rewards.optional(focus) : null;
     const bonuses = step ? this.rewards.bonusesOf(step).filter((b) => !focus || b.area === here) : [];
     const focusItems = focusInfo ? this.rewards.withoutBonuses({ items: focusInfo.reward }, bonuses).items : [];
-    // Extra line on top of the usual optionals; follows the area the player is in.
-    const leagueInfo = cfg.guide.showOptionals ? this.rewards.leagueOf(here || step?.area) : undefined;
+    // Extra line on top of the usual optionals: the step's area, or the optional side area being played (not a stale log area).
+    const leagueInfo = cfg.guide.showOptionals ? this.rewards.leagueOf(focus ? here : step?.area) : undefined;
     const league = leagueInfo && { ...leagueInfo, league: true };
     const town = !!step && (step.kind === 'town' || /town/i.test(step.area ?? '')) && !focus;
     const favs = cfg.regex.saved.filter((x) => x.fav && x.variants.length).length;

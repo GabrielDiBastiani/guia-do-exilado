@@ -4,7 +4,7 @@ const { isKeyDown } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { DRAG_MS, PRELOAD } = require('../app/constants.cjs');
 const { dlog } = require('../app/debug-log.cjs');
-const { hudSize, applyZoom } = require('./zoom.cjs');
+const { hudSize, savedHudWidth, applyZoom } = require('./zoom.cjs');
 const layoutWindow = require('./layout-window.cjs');
 const overlays = require('./overlays.cjs');
 
@@ -24,7 +24,7 @@ function clampHudX(x, width, near) {
 function saveHudPosition() {
   if (!shared.hudWin) return;
   const [x, y] = shared.hudWin.getPosition();
-  shared.config.hud = { ...(shared.config.hud || {}), pos: { x, y }, posH: hudSize().height, posV: 3 };
+  shared.config.hud = { ...(shared.config.hud || {}), pos: { x, y }, posH: hudSize().height, posW: hudSize().width, posV: 3 };
   shared.configStore.write(shared.config);
 }
 
@@ -33,6 +33,9 @@ function createHudWindow() {
   if (shared.config?.hud?.posV === 3 && shared.config?.hud?.pos) {
     const savedH = shared.config.hud.posH || 134;
     if (savedH !== hudSize().height) pos = { x: pos.x, y: pos.y - (hudSize().height - savedH) };
+    // Keeps the center when the width changed (new bar width).
+    const savedW = savedHudWidth(shared.config.hud);
+    if (savedW !== hudSize().width) pos = { x: pos.x + Math.round((savedW - hudSize().width) / 2), y: pos.y };
     pos = { x: clampHudX(pos.x, hudSize().width, { ...pos, ...hudSize() }), y: pos.y };
   }
   shared.hudWin = new BrowserWindow({

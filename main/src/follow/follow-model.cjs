@@ -33,12 +33,14 @@ const RE_PLUS = /(?:^|[^\d])(\d{1,3})\s*\+/;
 function levelHints(title) {
   const t = fold(cleanTitle(title));
   const act = RE_ACT.exec(t);
-  const range = RE_RANGE.exec(t);
-  const labeled = RE_LABELED.exec(t);
-  const plus = RE_PLUS.exec(t);
+  // "Act 4+" names an act, not level 4.
+  const lv = t.replace(/\b(?:act|ato)\s*\d\s*\+?/g, ' ');
+  const range = RE_RANGE.exec(lv);
+  const labeled = RE_LABELED.exec(lv);
+  const plus = RE_PLUS.exec(lv);
   let level = null;
   if (range && Number(range[1]) < Number(range[2])) level = validLevel(Number(range[1]));
-  else if (RE_UP_TO.test(t)) level = 1;
+  else if (RE_UP_TO.test(lv)) level = 1;
   else if (labeled) level = validLevel(Number(labeled[1]));
   else if (plus) level = validLevel(Number(plus[1]));
   return { level, act: act ? Number(act[1]) : null };

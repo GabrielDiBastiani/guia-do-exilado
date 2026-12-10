@@ -26,24 +26,78 @@ export function stageStart(stage: FollowStage, acts: ReadonlyMap<number, number>
   return null;
 }
 
-// The stage before idx that the player did not skip (what a stage is compared with).
+// Where the character is: its level and the furthest act it entered (from the log areas; null = not known yet).
+export interface StageProgress {
+  level: number | null;
+  act?: number | null;
+}
+
+// Interludes come after act 4; maps and the endgame town count as past every act.
+const INTERLUDE_ACT = 5;
+const ENDGAME_ACT = 9;
+const RE_ENDGAME_TITLE = /end\s*game|atlas|\bmaps?\b|mapping/i;
+const RE_OPTIONAL = /opcional|optional|\bswap\b|alternativ/i;
+
+export function areaAct(areaId: string | null | undefined): number | null {
+  const id = String(areaId || '');
+  if (/^map/i.test(id) || /^g_endgame/i.test(id)) return ENDGAME_ACT;
+  const g = /^g(\d)_/i.exec(id);
+  if (g) return Number(g[1]);
+  return /^p\d_/i.test(id) ? INTERLUDE_ACT : null;
+}
+
+const progressOf = (p: StageProgress | number | null): StageProgress => (p != null && typeof p === 'object' ? p : { level: p, act: null });
+
+// The first stage named after the endgame with no level or act ("Early Endgame", "Maps", "Start of the Atlas") starts there.
+function endgameIndex(stages: readonly FollowStage[]): number {
+  return stages.findIndex((s) => !s.skipped && s.userLevel == null && s.level == null && s.act == null && RE_ENDGAME_TITLE.test(s.title));
+}
+
+// Order of the stages; acts past the known ones (act 5 = interludes) go after the last known act.
+function stageRank(stages: readonly FollowStage[], i: number, acts: ReadonlyMap<number, number>): number | null {
+  const s = stages[i];
+  const start = stageStart(s, acts);
+  if (start != null) return start;
+  if (s.act != null && acts.size) return Math.max(...acts.values()) + s.act;
+  if (i !== endgameIndex(stages)) return null;
+  // Right after the stages before it, so a later "Level 90+" still wins once reached.
+  const before = stages.slice(0, i).map((_, j) => stageRank(stages, j, acts)).filter((r): r is number => r != null);
+  return before.length ? Math.max(...before) + 0.5 : 0.5;
+}
+
+// Level stages by level; act stages by the act the character entered (by level while no area was read); the endgame stage in the endgame.
+function reached(stages: readonly FollowStage[], i: number, p: StageProgress, acts: ReadonlyMap<number, number>): boolean {
+  const s = stages[i];
+  if (s.userLevel != null || s.level != null) return p.level != null && (stageStart(s, acts) ?? Infinity) <= p.level;
+  const act = p.act ?? null;
+  if (s.act != null) {
+    if (act != null) return act >= s.act;
+    const start = acts.get(s.act);
+    return start != null && p.level != null && start <= p.level;
+  }
+  return i === endgameIndex(stages) && act != null && act >= ENDGAME_ACT;
+}
+
+// The previous stage that the player did not skip (what a stage is compared with).
 export function previousStage(stages: readonly FollowStage[], idx: number): FollowStage | null {
   for (let i = idx - 1; i >= 0; i--) if (!stages[i].skipped) return stages[i];
   return null;
 }
 
-// The stage with the highest start level the character has reached; stages without a level or skipped are never picked on their own.
-export function currentStageIndex(stages: readonly FollowStage[], level: number | null, acts: ReadonlyMap<number, number>): number {
+// The furthest stage the character has reached; stages without a start or skipped are never picked on their own.
+export function currentStageIndex(stages: readonly FollowStage[], progress: StageProgress | number | null, acts: ReadonlyMap<number, number>): number {
   if (!stages.length) return -1;
+  const p = progressOf(progress);
   let best = -1;
-  let bestStart = -Infinity;
+  let bestRank = -Infinity;
   for (let i = 0; i < stages.length; i++) {
     if (stages[i].skipped) continue;
-    const start = stageStart(stages[i], acts);
-    if (start == null || level == null || start > level) continue;
-    if (start >= bestStart) {
+    const rank = stageRank(stages, i, acts);
+    if (rank == null || !reached(stages, i, p, acts)) continue;
+    // Same start: the later one, unless it is an optional swap ("59+" stays before "59+ Swap (Optional)").
+    if (rank > bestRank || (rank === bestRank && !RE_OPTIONAL.test(stages[i].title))) {
       best = i;
-      bestStart = start;
+      bestRank = rank;
     }
   }
   if (best >= 0) return best;
@@ -63,12 +117,20 @@ export function nextStageStart(stages: readonly FollowStage[], level: number | n
   return next;
 }
 
-// A level-up that moves the character into another stage (only then the in-game notice shows).
-export function enteredStage(stages: readonly FollowStage[], from: number | null, to: number, acts: ReadonlyMap<number, number>): number | null {
-  if (from == null || to <= from) return null;
-  const before = currentStageIndex(stages, from, acts);
-  const after = currentStageIndex(stages, to, acts);
-  return after !== before && stageStart(stages[after], acts) != null ? after : null;
+// A level-up or an area that moves the character forward into another stage (only then the in-game notice shows).
+export function enteredStage(
+  stages: readonly FollowStage[],
+  from: StageProgress | number | null,
+  to: StageProgress | number,
+  acts: ReadonlyMap<number, number>,
+): number | null {
+  const a = progressOf(from);
+  const b = progressOf(to);
+  if (a.level == null || b.level == null || b.level < a.level) return null;
+  const before = currentStageIndex(stages, a, acts);
+  const after = currentStageIndex(stages, b, acts);
+  if (after === before || !reached(stages, after, b, acts)) return null;
+  return (stageRank(stages, after, acts) ?? -Infinity) > (stageRank(stages, before, acts) ?? -Infinity) ? after : null;
 }
 
 export interface NoticeGroup {

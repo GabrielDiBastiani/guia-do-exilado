@@ -5,12 +5,25 @@ import { DataService } from '../../background/data.service';
 import { PobService } from '../../background/pob.service';
 import { LogWatcherService } from '../../background/log-watcher.service';
 import type { FollowBuild } from '../../background/models';
-import { actStarts, currentStageIndex, diffStages, enteredStage, nextStageStart, noticeGroups, previousStage, stageStart } from './follow-stage';
+import { actStarts, areaAct, currentStageIndex, diffStages, enteredStage, nextStageStart, noticeGroups, previousStage, stageStart, type StageProgress } from './follow-stage';
 
 // The followed build lives in the main window (the level only reaches it); the Alt+B card and the notice get what it publishes.
 // It is also the Upgrader build: this service keeps Upgrader › Minhas builds pointing at it (none when it has no PoB).
 // Time to switch back to the game: the notice only shows with PoE2 in front.
 const TEST_DELAY_MS = 5000;
+// Furthest act each character entered (act stages and the endgame stage follow it across restarts).
+const ACTS_KEY = 'gde.followActs';
+const MAX_SAVED_CHARACTERS = 20;
+
+function readActs(): Record<string, number> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(ACTS_KEY) || '{}');
+    if (!v || typeof v !== 'object') return {};
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter((e): e is [string, number] => Number.isInteger(e[1])));
+  } catch {
+    return {};
+  }
+}
 
 @Injectable({ providedIn: 'root' })
 export class FollowService {
@@ -34,9 +47,12 @@ export class FollowService {
 
   readonly acts = computed(() => actStarts(this.data.areas()));
   readonly level = computed(() => this.log.level());
+  private readonly reachedActs = signal<Record<string, number>>(readActs());
+  readonly act = computed(() => this.reachedActs()[this.log.character()] ?? null);
+  readonly progress = computed<StageProgress>(() => ({ level: this.level(), act: this.act() }));
   readonly current = computed(() => {
     const b = this.build();
-    return b ? currentStageIndex(b.stages, this.level(), this.acts()) : -1;
+    return b ? currentStageIndex(b.stages, this.progress(), this.acts()) : -1;
   });
   // Stage on screen in Minha build, Alt+B and Alt+T alike: a pick (tab or Q/E) holds until the level moves to another stage.
   readonly viewed = linkedSignal({
@@ -78,11 +94,13 @@ export class FollowService {
     const all = this.starts();
     const kept = b.stages.map((s, i) => ({ s, i })).filter(({ s }) => !s.skipped);
     const viewed = kept.findIndex(({ i }) => i === this.viewed());
+    const here = kept.findIndex(({ i }) => i === this.current());
     return {
       build: { ...b, stages: kept.map(({ s }) => s) },
-      current: viewed >= 0 ? viewed : kept.findIndex(({ i }) => i === this.current()),
+      current: viewed >= 0 ? viewed : here,
       level,
       starts: kept.map(({ i }) => all[i] ?? null),
+      here,
     };
   }
 
@@ -98,6 +116,7 @@ export class FollowService {
       if (!b && kept) this.syncing = this.syncing.then(() => this.syncUpgrader(null)).catch(() => undefined);
     });
     this.log.levelUp$.subscribe((ev) => this.onLevelUp(ev.level, ev.character));
+    this.log.area$.subscribe((ev) => this.onArea(ev.areaId, !ev.initial));
     // Q/E on the card count only the stages not skipped.
     bridge.follow.onViewed((index) => {
       const kept = (this.build()?.stages ?? []).map((s, i) => ({ s, i })).filter(({ s }) => !s.skipped);
@@ -196,12 +215,42 @@ export class FollowService {
     const from = !this.lastCharacter || character === this.lastCharacter ? this.lastLevel : null;
     this.lastLevel = to;
     this.lastCharacter = character;
+    // A new character (or one deleted and made again with the same name) starts over; its next area sets the act.
+    if (to <= 2) this.saveAct(character, null);
+    const act = this.act();
+    this.notifyEntered({ level: from, act }, { level: to, act });
+  }
+
+  private saveAct(character: string, act: number | null): void {
+    // Latest character last, so the oldest ones drop out first.
+    const others = Object.entries(this.reachedActs()).filter(([name]) => name !== character);
+    const saved = Object.fromEntries((act == null ? others : [...others, [character, act] as [string, number]]).slice(-MAX_SAVED_CHARACTERS));
+    this.reachedActs.set(saved);
+    try {
+      localStorage.setItem(ACTS_KEY, JSON.stringify(saved));
+    } catch {
+      // Private storage full or off: the act is still known until the app closes.
+    }
+  }
+
+  // Entering a later act, the interludes or the endgame (maps, endgame town) moves act and endgame stages.
+  private onArea(areaId: string, live: boolean): void {
+    const act = areaAct(areaId);
+    const character = this.log.character();
+    const had = this.act();
+    if (act == null || !character || (had != null && had >= act)) return;
+    this.saveAct(character, act);
+    const level = this.level();
+    if (live) this.notifyEntered({ level, act: had }, { level: level ?? 0, act });
+  }
+
+  private notifyEntered(from: StageProgress, to: StageProgress): void {
     const b = this.build();
     const cfg = this.cfg.config().follow;
-    if (!b || !cfg?.enabled || !cfg.notify) return;
+    if (!b || cfg?.enabled === false || cfg?.notify === false) return;
     const idx = enteredStage(b.stages, from, to, this.acts());
     if (idx == null) return;
-    bridge.follow.notify(this.noticeFor(b, idx, to));
+    bridge.follow.notify(this.noticeFor(b, idx, to.level ?? 0));
   }
 
   private noticeFor(b: FollowBuild, idx: number, level: number): FollowNotice {
