@@ -128,14 +128,16 @@ function registerAppIpc() {
     await clipboard.writeText(String(text ?? ''));
     return true;
   });
-  ipcMain.handle('csv:save', (_e, { fileName, content }) => {
+  ipcMain.handle('export:save', (_e, { fileName, content }) => {
     const dir = exportsDir();
     fs.mkdirSync(dir, { recursive: true });
     let safe = String(fileName || 'campanhas-poe2.csv').replace(/[\\/:*?"<>|]/g, '_').replace(/^\.+/, '');
-    if (!safe || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(safe)) safe = 'campanhas-poe2.csv';
+    if (!/\.(csv|json)$/i.test(safe) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(safe)) safe = 'campanhas-poe2.csv';
     const file = path.join(dir, safe);
     if (path.dirname(file) !== dir) throw new Error(tr('Nome de arquivo inválido', 'Invalid file name'));
-    fs.writeFileSync(file, '\ufeff' + String(content ?? ''), 'utf8'); // BOM so Excel opens it as UTF-8
+    // BOM only for CSV, so Excel opens it as UTF-8; JSON readers reject it.
+    const bom = /\.csv$/i.test(safe) ? '\ufeff' : '';
+    fs.writeFileSync(file, bom + String(content ?? ''), 'utf8');
     return file;
   });
   ipcMain.handle('shell:openExports', () => {

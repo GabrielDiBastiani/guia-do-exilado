@@ -756,7 +756,7 @@ export interface ExiladoBridge {
   env: { onUpdate(cb: (env: EnvInfo) => void): Unsub };
   clipboard: { write(text: string): Promise<boolean> };
   files: {
-    saveCsv(fileName: string, content: string): Promise<string>;
+    saveExport(fileName: string, content: string): Promise<string>;
     openExports(): Promise<string>;
     openExternal(url: string): Promise<boolean>;
   };

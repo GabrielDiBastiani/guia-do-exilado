@@ -109,6 +109,7 @@ export class TimerService {
 
     this.log.areaEntered$.subscribe((ev) => this.onArea(ev.areaId));
     this.log.levelUp$.subscribe((ev) => this.onLevel(ev.character, ev.level));
+    this.log.death$.subscribe(() => this.onDeath());
     this.lastTick = Date.now();
     setInterval(() => this.tick(), 1000);
   }
@@ -216,6 +217,13 @@ export class TimerService {
     if (act === this.currentAct() + 1) this.enterAct(act);
   }
 
+  private onDeath(): void {
+    const r = this.run();
+    if (!r || r.finished) return;
+    this.run.set({ ...r, deaths: (r.deaths ?? 0) + 1 });
+    this.persist(true);
+  }
+
   private enterAct(act: number): void {
     this.currentAct.set(act);
     this.persist(true);
@@ -254,7 +262,7 @@ export class TimerService {
     });
     const csv = [header, ...rows].map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
     try {
-      const file = await bridge.files.saveCsv(CSV_FILE, csv);
+      const file = await bridge.files.saveExport(CSV_FILE, csv);
       this.lastCsv.set(file);
       this.csvFailed.set(false);
       return file;

@@ -30,7 +30,7 @@ contextBridge.exposeInMainWorld('exilado', {
   env: { onUpdate: on('env:update') },
   clipboard: { write: (text) => ipcRenderer.invoke('clipboard:write', text) },
   files: {
-    saveCsv: (fileName, content) => ipcRenderer.invoke('csv:save', { fileName, content }),
+    saveExport: (fileName, content) => ipcRenderer.invoke('export:save', { fileName, content }),
     openExports: () => ipcRenderer.invoke('shell:openExports'),
     openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   },

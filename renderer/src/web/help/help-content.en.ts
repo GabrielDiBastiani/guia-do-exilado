@@ -144,7 +144,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Performance and timer' },
       {
         t: 'p',
-        text: 'The **Performance** view shows the time of each act, the record and the difference, and saves it all to a spreadsheet with **Export CSV**. The timer pauses on its own when the game loses focus, when the character stands still and on the login screen. The rules are in **Settings → Campaign**.',
+        text: 'The **Performance** view shows the time of each act, the record, the difference and the deaths of the run. **Export** saves it all to a spreadsheet, copies a summary ready to paste on Discord or saves a data file. The timer pauses on its own when the game loses focus, when the character stands still and on the login screen. The rules are in **Settings → Campaign**.',
       },
       { t: 'h', text: 'HUD' },
       {

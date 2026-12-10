@@ -50,7 +50,7 @@ function browserFallback(): ExiladoBridge {
     env: { onUpdate: noop },
     clipboard: { write: async (t) => (await navigator.clipboard?.writeText(t), true) },
     files: {
-      saveCsv: async (name) => name,
+      saveExport: async (name) => name,
       openExports: async () => '',
       openExternal: async (url) => (window.open(url, '_blank'), true),
     },

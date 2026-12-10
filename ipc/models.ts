@@ -374,6 +374,7 @@ export interface TimerRun {
   finished: boolean;
   // A new character restarts the run.
   character?: string;
+  deaths?: number;
   // Records only compare runs with the same last act; older runs are converted on load.
   lastAct?: number;
 }

@@ -144,7 +144,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Desempenho e cronômetro' },
       {
         t: 'p',
-        text: 'A visão **Desempenho** mostra o tempo de cada ato, o recorde e a diferença, e salva tudo numa planilha com **Exportar CSV**. O cronômetro pausa sozinho quando o jogo perde o foco, quando o personagem fica parado e na tela de login. As regras ficam em **Configurações → Campanha**.',
+        text: 'A visão **Desempenho** mostra o tempo de cada ato, o recorde, a diferença e as mortes da run. Em **Exportar** você salva tudo numa planilha, copia um resumo pronto para colar no Discord ou salva um arquivo de dados. O cronômetro pausa sozinho quando o jogo perde o foco, quando o personagem fica parado e na tela de login. As regras ficam em **Configurações → Campanha**.',
       },
       { t: 'h', text: 'HUD' },
       {
