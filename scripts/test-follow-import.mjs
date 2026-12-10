@@ -747,6 +747,7 @@ same(
 );
 for (const bad of ['https://www.poe-vault.com/poe2/', 'https://www.poe-vault.com/poe2/news/algo', 'https://www.poe-vault.com/poe2/guides/act-1-boss-guide', 'https://www.poe-vault.com/poe1/ranger/x/y'])
   same(input.classifyInput(bad).error, 'unsupported', 'PoE Vault fora de guia de classe: ' + bad);
+same(require('../main/src/follow/import-poevault.cjs').pobLinkFromGuide('<a href="https://pobb.in/pob/AbC1">x</a>'), 'https://pobb.in/AbC1', 'PoE Vault: link pobb.in/pob/<id>');
 const vaultAsked = [];
 const viaVault = await importBuild(
   'https://www.poe-vault.com/poe2/ranger/pathfinder/poison-build-guide',

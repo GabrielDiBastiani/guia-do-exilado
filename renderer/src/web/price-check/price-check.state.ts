@@ -18,6 +18,8 @@ const NORMAL_ITEM_RANGE_PCT = 100;
 
 @Injectable()
 export class PriceCheckState {
+  // Each unrecognised line is logged once per session, so re-checking an item does not flood debug.log.
+  private readonly loggedUnmatched = new Set<string>();
   private cfg = inject(ConfigService);
   private i18n = inject(I18n);
   private data = inject(PriceDataService);
@@ -170,7 +172,9 @@ export class PriceCheckState {
     const plan = this.withDefaults(buildPlan(parsed, this.data, this.rangePct()));
     this.plan.set(plan);
     // Lines the site did not recognise go to debug.log, so a player's report shows which mod failed.
-    if (plan.unmatched.length) bridge.price.logUnmatched(plan.unmatched.map((text) => ({ id: parsed.itemClass, text })));
+    const fresh = plan.unmatched.filter((text) => !this.loggedUnmatched.has(text));
+    fresh.forEach((text) => this.loggedUnmatched.add(text));
+    if (fresh.length) bridge.price.logUnmatched(fresh.map((text) => ({ id: parsed.itemClass, text })));
     void this.loadExtraction(parsed);
     if (plan.stats.some((s) => s.tag === 'enchant')) {
       void this.data.anoints().then((a) => this.anoints.set(a));

@@ -4,7 +4,7 @@ const { HOSTS, classifyInput } = require('./import-input.cjs');
 const { fail } = require('./follow-errors.cjs');
 const paste = require('./import-paste.cjs');
 
-const RE_POBBIN_LINK = /https?:\/\/(?:www\.)?pobb\.in\/([A-Za-z0-9_-]{1,80})/;
+const RE_POBBIN_LINK = /https?:\/\/(?:www\.)?pobb\.in\/(?:pob\/)?([A-Za-z0-9_-]{1,80})/;
 
 function pobLinkFromGuide(html) {
   const id = RE_POBBIN_LINK.exec(String(html || ''))?.[1];
