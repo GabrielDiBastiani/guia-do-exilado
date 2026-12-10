@@ -7,7 +7,6 @@ import { PriceCheckState } from '../price-check.state';
 import { PriceService } from '../trade/price.service';
 import type { StatFilter } from './interfaces';
 import { NumFieldComponent } from './num-field.component';
-import { applyQuality } from './pseudo/item-property';
 
 @Component({
   selector: 'app-stat-list',
@@ -83,19 +82,5 @@ export class StatListComponent {
       return { name: o ? (pt ? o.pt : o.en) : '', icon: o?.icon ?? '' };
     });
     return { oils, div: sum };
-  }
-
-  protected readonly canQuality = computed(() => !!this.state.plan()?.stats.some((s) => s.kind === 'prop' && ['ar', 'ev', 'es', 'pdps'].includes(s.propKey ?? '')));
-
-  protected setSimQuality(v: number | null): void {
-    const p = this.state.plan();
-    const it = this.state.item();
-    if (!p || !it) return;
-    this.state.plan.set(applyQuality(p, it, v === null ? null : Math.min(30, Math.max(0, v)), this.state.rangePct()));
-    this.state.dirty.set(true);
-  }
-
-  protected resetQuality(): void {
-    this.setSimQuality(null);
   }
 }

@@ -11,7 +11,7 @@ const SEED_STRINGS: SavedString[] = [
 ];
 
 /** Config format version; goes up when a default changes and needs migration. */
-const CONFIG_VERSION = 17;
+const CONFIG_VERSION = 18;
 
 export const APP_SCALE_DEFAULT = 1;
 
@@ -87,6 +87,22 @@ function clampOverlaySize(v: number): number {
 
 export function clampOverlayScale(v: number): number {
   return Math.max(OVERLAY_SCALE_MIN, Math.min(OVERLAY_SCALE_MAX, Number.isFinite(v) && v > 0 ? v : 1));
+}
+
+// Overlay 100% grew by `factor`: adjusted sizes keep their look; the general or the own size, never both.
+function rescaleOverlays(cfg: AppConfig, factor: number): AppConfig {
+  const rescale = (v: number) => Math.round((v / factor) * 20) / 20;
+  const oldScale = Number(cfg.hud?.scale ?? 1);
+  const sizes: Record<string, number> = { ...(cfg.hud?.sizes ?? {}) };
+  let scale = Number.isFinite(oldScale) && oldScale > 0 ? oldScale : 1;
+  if (scale !== 1) scale = clampOverlayScale(rescale(scale));
+  else {
+    for (const [k, old] of Object.entries(sizes)) {
+      const n = Number(old);
+      if (Number.isFinite(n) && n > 0 && n !== 1) sizes[k] = clampOverlaySize(rescale(n));
+    }
+  }
+  return { ...cfg, hud: { ...cfg.hud, scale, sizes: sizes as AppConfig['hud']['sizes'] } };
 }
 
 // The farm stars are the player's own list: the saved one replaces the default instead of merging.
@@ -222,20 +238,11 @@ export class ConfigService {
       cfg = { ...cfg, version: 15, hud: { ...cfg.hud, sizes: sizes as AppConfig['hud']['sizes'] } };
       await bridge.config.set(cfg);
     }
+    let overlaysRescaled = false;
     if ((cfg.version ?? 1) < 16) {
-      // v16: overlay 100% = old 110% (zoom.cjs BASE_SCALE); rescale the general or the own size, never both.
-      const rescale = (v: number) => Math.round((v / 1.1) * 20) / 20;
-      const oldScale = Number(cfg.hud?.scale ?? 1);
-      const sizes: Record<string, number> = { ...(cfg.hud?.sizes ?? {}) };
-      let scale = Number.isFinite(oldScale) && oldScale > 0 ? oldScale : 1;
-      if (scale !== 1) scale = clampOverlayScale(rescale(scale));
-      else {
-        for (const [k, old] of Object.entries(sizes)) {
-          const n = Number(old);
-          if (Number.isFinite(n) && n > 0 && n !== 1) sizes[k] = clampOverlaySize(rescale(n));
-        }
-      }
-      cfg = { ...cfg, version: 16, hud: { ...cfg.hud, scale, sizes: sizes as AppConfig['hud']['sizes'] } };
+      // v16: overlay 100% = old 110% (zoom.cjs BASE_SCALE). Also does v18's ×1.1 in one step, so the 0.05 rounding happens once.
+      cfg = { ...rescaleOverlays(cfg, 1.21), version: 16 };
+      overlaysRescaled = true;
       await bridge.config.set(cfg);
     }
     if ((cfg.version ?? 1) < 17) {
@@ -251,6 +258,11 @@ export class ConfigService {
       const cur = String(cfg.hotkeys.liveSearch || '').trim();
       const liveSearch = !cur || cur === 'Alt+W' || used.has(cur.toLowerCase()) ? free : cur;
       cfg = { ...cfg, version: 17, hotkeys: { ...cfg.hotkeys, liveSearch } };
+      await bridge.config.set(cfg);
+    }
+    if ((cfg.version ?? 1) < 18) {
+      // v18: overlay 100% = old 110% again.
+      cfg = { ...(overlaysRescaled ? cfg : rescaleOverlays(cfg, 1.1)), version: 18 };
       await bridge.config.set(cfg);
     }
     if (!cfg.regex.seeded) {

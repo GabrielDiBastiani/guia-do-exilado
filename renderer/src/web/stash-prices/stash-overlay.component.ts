@@ -5,7 +5,7 @@ import { I18n, TPipe } from '../i18n/i18n';
 import { bestIds, formatPrice, layoutTab, passesMin, tabIds, validTab, type CoreCurrency, type StashTabsData } from './stash-layout';
 
 // Overlay zoom of a 1080p screen at 100% (BASE_SCALE in main/src/windowing/zoom.cjs).
-const DEMO_ZOOM = 0.6336;
+const DEMO_ZOOM = 0.69696;
 
 type Status = 'idle' | 'loading' | 'ready' | 'offline';
 

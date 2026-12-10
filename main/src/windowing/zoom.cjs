@@ -2,8 +2,8 @@
 const { screen } = require('electron');
 const shared = require('../app/shared.cjs');
 
-// Scales with screen height (1080p = 100%). 0.576 × 1.1: the old 110% is the new 100% (config v16 keeps adjusted sizes).
-const BASE_SCALE = 0.6336;
+// Scales with screen height (1080p = 100%). 0.576 × 1.1 × 1.1: the old 110% became 100% twice (config v16 and v18 keep adjusted sizes).
+const BASE_SCALE = 0.69696;
 
 function overlayZoom() {
   const { bounds } = screen.getPrimaryDisplay();
@@ -67,7 +67,8 @@ function priceWidth() {
 }
 
 // Zone layouts, gems and runes use plain kindZoom: their text follows the price window through overlay-type.scss.
-const CARD_SCALE = 0.9;
+// 0.97: the PoB2 card text lands on the same screen size as the price check mods and labels (10/12/2026, was 0.9).
+const CARD_SCALE = 0.97;
 
 function compareZoom() {
   return kindZoom('compare') * CARD_SCALE;

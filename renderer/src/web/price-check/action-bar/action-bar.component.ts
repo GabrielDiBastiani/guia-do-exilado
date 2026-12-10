@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { bridge, type LiveCurrency } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { applyRange } from '../filters/adjust-filters';
+import { NumFieldComponent } from '../filters/num-field.component';
 import { applyQuality } from '../filters/pseudo/item-property';
 import { PriceCheckState } from '../price-check.state';
 import { buildSearchQuery } from '../trade/pathofexile-trade';
@@ -13,7 +14,7 @@ const LIVE_CURRENCIES: LiveCurrency[] = ['exalted', 'divine', 'chaos'];
 
 @Component({
   selector: 'app-action-bar',
-  imports: [TPipe],
+  imports: [TPipe, NumFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './action-bar.component.html',
   styleUrl: './action-bar.component.scss',
@@ -31,6 +32,17 @@ export class ActionBarComponent {
   protected readonly watchCur = signal<LiveCurrency>('divine');
   protected readonly watchBusy = signal(false);
   protected readonly watchMsg = signal<{ text: string; bad: boolean } | null>(null);
+
+  // Only defence and physical DPS change with quality.
+  protected readonly canQuality = computed(() => !!this.state.plan()?.stats.some((s) => s.kind === 'prop' && ['ar', 'ev', 'es', 'pdps'].includes(s.propKey ?? '')));
+
+  protected setSimQuality(v: number | null): void {
+    const p = this.state.plan();
+    const it = this.state.item();
+    if (!p || !it) return;
+    this.state.plan.set(applyQuality(p, it, v === null ? null : Math.min(30, Math.max(0, v)), this.state.rangePct()));
+    this.state.dirty.set(true);
+  }
 
   constructor() {
     // A new item closes the panel; editing the filters keeps it.

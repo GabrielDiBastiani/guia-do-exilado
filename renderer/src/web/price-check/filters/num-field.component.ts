@@ -9,6 +9,7 @@ import { bridge } from '../../background/bridge';
     <input
       class="num"
       [class.inline]="inline()"
+      [class.bare]="bare()"
       type="text"
       inputmode="numeric"
       readonly
@@ -38,8 +39,17 @@ import { bridge } from '../../background/bridge';
       &.inline {
         width: 42px;
         padding: 0 3px;
-        font-size: 12.5px;
+        font-size: 13.5px;
         font-family: var(--font-body);
+      }
+      &.bare {
+        width: 60px;
+        padding: 2px 6px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        text-align: center;
+        font-size: 15px;
       }
       &::-webkit-inner-spin-button {
         display: none;
@@ -56,6 +66,8 @@ export class NumFieldComponent {
   readonly value = input<number | null>(null);
   readonly placeholder = input('');
   readonly inline = input(false);
+  // No own border: used inside a shared min/max box.
+  readonly bare = input(false);
   readonly hint = input('');
   readonly floor = input(0);
   readonly valueChange = output<number | null>();

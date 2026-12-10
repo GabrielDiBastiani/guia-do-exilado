@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { IconsService } from '../../background/icons.service';
 import { TPipe } from '../../i18n/i18n';
@@ -18,7 +19,7 @@ interface NumChip {
 
 @Component({
   selector: 'app-item-filters',
-  imports: [TPipe, GamePipe, NumFieldComponent],
+  imports: [NgTemplateOutlet, TPipe, GamePipe, NumFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-filters.component.html',
   styleUrl: './item-filters.component.scss',
@@ -50,6 +51,12 @@ export class ItemFiltersComponent {
     return !!p && p.mode === 'search' && !p.unique && !p.gem && !p.isWaystone;
   });
 
+  // Waystones have none of the three, so no empty grid cell is left for them.
+  protected readonly hasFlags = computed(() => {
+    const p = this.state.plan();
+    return !!p && (!!p.foilItem || !p.isWaystone || this.showFlags());
+  });
+
   protected icon(name: string): string {
     return this.icons.get(name);
   }
@@ -74,17 +81,6 @@ export class ItemFiltersComponent {
   protected toggleNum(key: NumKey): void {
     const cur = this.state.plan()?.filters[key];
     if (cur) this.state.setFilter(key, { enabled: !cur.enabled } as Partial<ItemFilterState[NumKey]>);
-  }
-
-  // off → exact item rarity → any non-unique → off.
-  protected cycleRarity(): void {
-    const f = this.state.plan()?.filters.rarity;
-    if (!f) return;
-    const r = this.state.item()?.rarity;
-    const exact = r === 'Normal' ? 'normal' : r === 'Magic' ? 'magic' : 'rare';
-    if (!f.enabled) this.state.setFilter('rarity', { enabled: true, value: exact });
-    else if (f.value === exact) this.state.setFilter('rarity', { enabled: true, value: 'nonunique' });
-    else this.state.setFilter('rarity', { enabled: false, value: exact });
   }
 
   protected async togglePreset(): Promise<void> {
