@@ -275,3 +275,41 @@ console.log('ok (runas presas)');
   assert.equal(left.size, 2, 'flux sorteia qual resistência muda');
   console.log('ok (regras da 1.0: fratura e flux)');
 }
+
+{
+  // Every class in the index has bases, both affix sides and a category.
+  const load = (slug) => JSON.parse(fs.readFileSync(path.join(root, `renderer/public/data/craft/${slug}.json`), 'utf8'));
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft/index.json'), 'utf8'));
+  for (const c of index.classes) {
+    const cd = load(c.slug);
+    assert.ok(cd.bases.length > 0, 'sem bases: ' + c.slug);
+    assert.ok(cd.mods.some((m) => m.gen === 1) && cd.mods.some((m) => m.gen === 2), 'sem prefixo/sufixo: ' + c.slug);
+    assert.ok(E.CATEGORIES.includes(E.categoryOf(c)), 'sem categoria: ' + c.slug);
+  }
+
+  // Jewels: 2 prefixes + 2 suffixes, no sockets, Preserved Cranium only.
+  const ruby = load('Ruby');
+  assert.equal(E.rareCap(ruby), 2);
+  assert.equal(E.maxSockets(ruby), 0);
+  assert.deepEqual(E.boneMaterials(ruby).map((m) => m.name), ['Preserved Cranium']);
+  const jw = E.apply({ slug: 'Ruby', base: ruby.bases[0], ilvl: 82, rarity: 'normal', mods: [], sockets: 0, socketed: [], cap: E.rareCap(ruby) }, ruby, cur('alchemy'), [], rnd).item;
+  assert.equal(jw.mods.length, 4, 'Alchemy enche a joia');
+  assert.equal(E.apply(jw, ruby, cur('exalt'), [], rnd).key, 'craft.err.full');
+  assert.ok([1, 2].every((s) => jw.mods.filter((m) => m.row.gen === s).length === 2), 'joia 2+2');
+
+  // Bones, sockets and categories per class.
+  const cls = Object.fromEntries(index.classes.map((c) => [c.slug, c]));
+  const bone = (slug) => E.boneMaterials(load(slug)).find((m) => m.tier === 'normal').name;
+  assert.equal(E.boneMaterials(load('Sceptres')).length, 0, 'sem profanados, sem osso');
+  assert.equal(bone('Quivers'), 'Preserved Jawbone');
+  assert.equal(bone('Helmets_str'), 'Preserved Rib');
+  assert.equal(bone('Wands'), 'Preserved Jawbone');
+  assert.equal(E.defaultSockets(cls.Two_Hand_Swords), 2);
+  assert.equal(E.defaultSockets(cls.Daggers), 1);
+  assert.equal(E.maxSockets(cls.Boots_dex), 2);
+  assert.equal(E.maxSockets(cls.Quivers), 0);
+  assert.equal(E.categoryOf(cls.Crossbows), 'weapon2');
+  assert.equal(E.categoryOf(cls.Spears), 'weapon1');
+  assert.equal(E.categoryOf(cls.Bucklers), 'offhand');
+  console.log(`ok (${index.classes.length} classes: joias, ossos, soquetes e categorias)`);
+}

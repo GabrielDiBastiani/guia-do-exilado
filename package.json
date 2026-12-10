@@ -8,6 +8,7 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:ipc": "node scripts/check-ipc.mjs",
     "test:craft": "node --no-warnings scripts/test-craft-engine.mjs",
+    "test:craft-classes": "node --no-warnings scripts/test-craft-classes.mjs",
     "test:regex": "node --no-warnings scripts/test-mod-regex.mjs",
     "test:vendor": "node --no-warnings scripts/test-vendor-classes.mjs",
     "test:lang": "node --no-warnings scripts/test-item-lang.mjs",

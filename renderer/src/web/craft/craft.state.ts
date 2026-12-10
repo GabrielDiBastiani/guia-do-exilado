@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
 import { CraftDataService } from './craft-data.service';
-import { CURRENCIES, FLUXES, alloyMaterials, boneMaterials, defaultSockets, essenceMaterials, essenceType, modText, sideMax, socketMaterials, tierMap, tierOf, whyNot } from './craft-engine';
+import { CURRENCIES, FLUXES, alloyMaterials, boneMaterials, defaultSockets, essenceMaterials, essenceType, modText, rareCap, sideMax, socketMaterials, tierMap, tierOf, whyNot } from './craft-engine';
 import type { CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen } from './craft-types';
 
 export type OriginTab = 'base' | 'desecrated' | 'essence' | 'alloy' | 'other';
@@ -214,7 +214,7 @@ export class CraftState {
     const d = this.data();
     if (!d) return;
     const base = d.bases.find((b) => b.name === this.baseName()) ?? d.bases[0];
-    this.item.set(base ? { slug: d.slug, base, ilvl: this.ilvl(), rarity: 'normal', mods: [], sockets: defaultSockets(d), socketed: [] } : null);
+    this.item.set(base ? { slug: d.slug, base, ilvl: this.ilvl(), rarity: 'normal', mods: [], sockets: defaultSockets(d), socketed: [], cap: rareCap(d) } : null);
     this.history.set([]);
     this.used.set({});
     this.sel.set(null);
