@@ -180,7 +180,7 @@
 
 .nav-item {
   position: relative;
-  padding: 14px clamp(6px, 0.75vw, 12px) 16px;
+  padding: 14px clamp(6px, calc(0.75vw - 1px), 12px) 16px;
   white-space: nowrap;
   font-family: var(--font-title);
   font-size: var(--fs-xs);

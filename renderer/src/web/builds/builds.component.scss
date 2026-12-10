@@ -66,18 +66,17 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  // A wider window adds columns instead of stretching the cards.
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
   gap: var(--space-md);
   margin-top: var(--space-md);
-  align-items: start;
-  @media (min-width: 900px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  @media (min-width: 1200px) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  grid-auto-rows: 1fr;
+  align-items: stretch;
 }
 .card {
+  // Same height in a row: the author line and buttons sit at the bottom.
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
@@ -111,6 +110,7 @@
     }
   }
   .info {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -142,7 +142,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-top: 2px;
+    margin-top: auto;
     padding-top: var(--space-sm);
     border-top: 1px solid var(--line);
     .who {

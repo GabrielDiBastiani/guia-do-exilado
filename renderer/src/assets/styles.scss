@@ -52,7 +52,8 @@
 }
 
 html:not(:has(body.hud-mode)) {
-  font-size: clamp(13px, calc(7px + 0.65vw), 20px);
+  // Fixed: a bigger window shows more content instead of scaling it up ("App size" in Settings zooms).
+  font-size: 15.5px;
 }
 html:not(:has(body.hud-mode)) body {
   font-size: 1rem;

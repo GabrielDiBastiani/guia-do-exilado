@@ -167,9 +167,11 @@
   line-height: 1;
 }
 
-/* Same cell size as the tier rows, so single currencies match their icons. */
+/* Families of tiers sit side by side and wrap, so a wide column fills its rows. */
 .mats .grid {
-  grid-template-columns: repeat(auto-fill, 3rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 8px;
   padding: 0;
   max-height: none;
@@ -182,15 +184,15 @@
   border-radius: 7px;
 }
 
-.mats .tiers {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(4, 3rem);
-  gap: 8px;
-}
-
+.mats .grid > .mat,
 .mats .tiers .mat {
   width: 3rem;
+}
+
+.mats .tiers {
+  display: flex;
+  gap: 8px;
+  margin-right: 10px;
 }
 
 .mats .tiers .tl {
