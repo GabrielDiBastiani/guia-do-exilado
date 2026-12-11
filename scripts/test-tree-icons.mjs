@@ -30,13 +30,13 @@ same(icons.sheetKey('group-background_100_100_BC7.dds.zst'), null, 'other files 
 same(icons.sheetKey('skills_64_64_BC7.dds.zst'), null, 'only BC1 sheets');
 
 // --- synthetic DDS: 4x4 BC1, 2 array layers, 1 mip ---
-function dds({ width = 4, height = 4, layers, blocks, fourCC = 'DX10', dxgi = 71 }) {
+function dds({ width = 4, height = 4, layers, blocks, fourCC = 'DX10', dxgi = 71, mips = 1 }) {
   const head = Buffer.alloc(148);
   head.writeUInt32LE(0x20534444, 0);
   head.writeUInt32LE(124, 4);
   head.writeUInt32LE(height, 12);
   head.writeUInt32LE(width, 16);
-  head.writeUInt32LE(1, 28);
+  head.writeUInt32LE(mips, 28);
   head.write(fourCC, 84, 'ascii');
   head.writeUInt32LE(dxgi, 128);
   head.writeUInt32LE(3, 132);
@@ -78,6 +78,18 @@ try {
   fs.writeFileSync(thirds, zlib.zstdCompressSync(dds({ layers: 1, blocks: [block(RED, 0, [2, 3, ...all(0).slice(2)])] })));
   const t = icons.sheetAtlas(thirds);
   same([...t.rgba.subarray(0, 8)], [170, 0, 0, 255, 85, 0, 0, 255], 'four-colour mode: indices 2 and 3 = thirds');
+
+  // Big sheets use a smaller mip: 8x8 layers with 2 mips, asked for cells of at most 4 px.
+  same([icons.mipLevelFor(128, 8, 64), icons.mipLevelFor(64, 7, 64), icons.mipLevelFor(172, 8, 64), icons.mipLevelFor(128, 1, 64)], [1, 0, 1, 0], 'mip level per sheet size');
+  const mipped = path.join(dir, 'skills_8_8_BC1.dds.zst');
+  // Each layer: mip 0 (4 blocks) then mip 1 (1 block). Layer 0 mip 1 blue, layer 1 mip 1 red.
+  const mip0 = [block(RED, 0, all(0)), block(RED, 0, all(0)), block(RED, 0, all(0)), block(RED, 0, all(0))];
+  fs.writeFileSync(mipped, zlib.zstdCompressSync(dds({ width: 8, height: 8, layers: 2, mips: 2, blocks: [...mip0, block(BLUE, 0, all(0)), ...mip0, block(RED, 0, all(0))] })));
+  const m = icons.sheetAtlas(mipped, 4);
+  same([m.cell, m.cellHeight, m.width, m.height], [4, 4, 8, 4], 'atlas of the smaller mip');
+  same([...m.rgba.subarray(0, 4)], [0, 0, 255, 255], 'layer 0 reads its mip 1');
+  same([...m.rgba.subarray(16, 20)], [255, 0, 0, 255], 'layer 1 reads its mip 1');
+  same(icons.sheetAtlas(mipped, 64).cell, 8, 'no smaller mip than asked');
 
   // Broken files fail instead of drawing garbage.
   const bad = (name, buf, msg) => {
