@@ -1,0 +1,92 @@
+section + section {
+  margin-top: var(--space-sm);
+}
+
+h4 {
+  margin: 0 0 6px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+li {
+  position: relative;
+}
+
+// Same colours as the tree legend.
+.dot {
+  --c: #e4ded3;
+  position: relative;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.75);
+  background: var(--c);
+  color: #14110d;
+  font-family: var(--font-title);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: default;
+  &.new {
+    --c: #ff9b4a;
+  }
+  &.set1 {
+    --c: #e5484d;
+  }
+  &.set2 {
+    --c: #45d483;
+  }
+  // Not taken in this stage yet.
+  &.later {
+    --c: #8a8173;
+  }
+  &:hover,
+  &:focus-visible {
+    border-color: #fff4d6;
+    box-shadow: 0 0 0 3px rgba(255, 244, 214, 0.25);
+    outline: none;
+  }
+}
+
+.tip {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 14rem;
+  padding: 4px 8px;
+  border: 1px solid var(--copper);
+  border-radius: 6px;
+  background: rgba(15, 14, 12, 0.95);
+  color: var(--text);
+  font-family: var(--font-body, inherit);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
+  b {
+    display: block;
+    font-weight: 600;
+  }
+}
+.dot:hover .tip,
+.dot:focus-visible .tip {
+  display: block;
+}

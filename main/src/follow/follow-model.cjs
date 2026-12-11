@@ -84,11 +84,26 @@ function treeSets(t) {
   return out;
 }
 
+// Priority lists only when something is in them; stages without priority have no "priority" key.
+function cleanPriority(p) {
+  if (!p || typeof p !== 'object') return null;
+  const arr = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+  const out = {
+    items: arr(p.items).filter((i) => i.slot && i.name),
+    mods: arr(p.mods).filter((m) => m.slot && Array.isArray(m.lines) && m.lines.length),
+    gems: arr(p.gems).filter((g) => g.name),
+    nodes: arr(p.nodes).filter((n) => Number.isInteger(n.id) && n.id >= 0),
+  };
+  return out.items.length || out.mods.length || out.gems.length || out.nodes.length ? out : null;
+}
+
 function makeStage(fields) {
   const hints = levelHints(fields.title);
   const sourceLevel = validLevel(fields.level);
   const tree = fields.tree && Array.isArray(fields.tree.nodes) && fields.tree.nodes.length ? fields.tree : null;
+  const priority = cleanPriority(fields.priority);
   return {
+    ...(priority ? { priority } : {}),
     id: String(fields.id ?? ''),
     title: cleanTitle(fields.title),
     level: sourceLevel ?? hints.level,

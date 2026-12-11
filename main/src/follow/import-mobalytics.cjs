@@ -119,6 +119,50 @@ function itemsOf(equipment) {
   return out;
 }
 
+const arr = (v) => (Array.isArray(v) ? v : []);
+
+function nodeKind(type, inAscendancy) {
+  const t = String(type || '').toUpperCase();
+  if (t === 'CHOICE') return 'choice';
+  if (t === 'NOTABLE') return 'notable';
+  if (inAscendancy || t.startsWith('ASCENDANCY')) return 'ascendancy';
+  return 'path';
+}
+
+// Priority lists of a variant. The order of each list is the rank; Mobalytics has no number or tier.
+function priorityOf(v) {
+  const items = [];
+  for (const p of arr(v?.equipment?.priorityList)) {
+    const slot = model.slotOf(p?.type);
+    const name = String(p?.name || '').trim() || common.humanizeSlug(p?.slug);
+    if (slot && name) items.push({ slot, name, ...(p.isExcluded === true ? { excluded: true } : {}) });
+  }
+  const gems = [];
+  // The same support can be listed under two skills, so a pair is the key.
+  const seen = new Set();
+  for (const p of arr(v?.skillGems?.priorityGems)) {
+    if (!p?.gemSlug) continue;
+    const key = `${p.parentActiveSkillGemSlug || ''}|${p.gemSlug}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const gem = gemOf(p.gemSlug, p.name, String(p.gemType || 'SUPPORT').toUpperCase() === 'SUPPORT', null);
+    const parent = p.parentActiveSkillGemSlug ? gemOf(p.parentActiveSkillGemSlug, '', false, null).name : '';
+    gems.push({ name: gem.name, gameId: gem.gameId, parent });
+  }
+  const nodes = [];
+  const taken = new Set();
+  // A priority node may be in the weapon set trees only, so it is not checked against mainTree.
+  for (const [tree, ascendancy] of [[v?.passiveTree?.mainTree, false], [v?.passiveTree?.ascendancyTree, true]]) {
+    for (const p of arr(tree?.priorityList)) {
+      const m = /^node-(\d+)$/.exec(String(p?.slug));
+      if (!m || taken.has(Number(m[1]))) continue;
+      taken.add(Number(m[1]));
+      nodes.push({ id: Number(m[1]), name: String(p.name || ''), kind: nodeKind(p.type, ascendancy) });
+    }
+  }
+  return { items, mods: [], gems, nodes };
+}
+
 // Notes the author wrote in the variant's widgets (equipment, gems, tree).
 function notesOf(variant, widgets) {
   const parts = [common.richText(variant?.description?.value)];
@@ -155,6 +199,7 @@ function stagesOf(doc) {
       groups: groupsOf(v.skillGems),
       tree: treeOf(v.passiveTree),
       items: itemsOf(v.equipment),
+      priority: priorityOf(v),
       notes: notesOf(variant, widgets),
     });
   });

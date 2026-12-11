@@ -9,7 +9,7 @@ const BUILDS_KEPT = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_LEVEL = 100;
 // Caps so a huge build cannot grow past what loadBuild accepts.
-const MAX = { stages: 60, groups: 40, gems: 12, nodes: 3000, items: 40, mods: 40, text: 300, notes: 8000 };
+const MAX = { stages: 60, groups: 40, gems: 12, nodes: 3000, items: 40, mods: 40, text: 300, notes: 8000, priorityItems: 20, priorityMods: 12, priorityGems: 40, priorityNodes: 200 };
 const RE_ID = /^[a-z0-9-]{1,64}$/;
 const SOURCE_KINDS = new Set(['pob', 'pobbin', 'paste', 'ninja', 'maxroll', 'mobalytics', 'poevault']);
 const LEVEL_FROM = new Set(['source', 'title']);
@@ -75,9 +75,39 @@ function cleanItem(i) {
   };
 }
 
+const NODE_KINDS = new Set(['notable', 'choice', 'ascendancy', 'path']);
+
+function cleanPriority(p) {
+  if (!isObj(p)) return null;
+  const items = list(p.items, MAX.priorityItems)
+    .filter((i) => isObj(i) && RE_SLOT.test(str(i.slot)) && str(i.name))
+    .map((i) => ({ slot: i.slot, name: str(i.name), ...(i.excluded === true ? { excluded: true } : {}) }));
+  const mods = list(p.mods, MAX.priorityItems)
+    .filter((m) => isObj(m) && RE_SLOT.test(str(m.slot)))
+    .map((m) => ({
+      slot: m.slot,
+      lines: list(m.lines, MAX.priorityMods).filter((l) => typeof l === 'string' && l.trim()).map((l) => str(l)),
+    }))
+    .filter((m) => m.lines.length);
+  const gems = list(p.gems, MAX.priorityGems)
+    .filter((g) => isObj(g) && str(g.name))
+    .map((g) => ({ name: str(g.name), gameId: str(g.gameId), parent: str(g.parent) }));
+  const nodes = list(p.nodes, MAX.priorityNodes)
+    .filter((n) => isObj(n) && Number.isInteger(n.id) && n.id >= 0)
+    .map((n) => ({
+      id: n.id,
+      name: str(n.name),
+      kind: NODE_KINDS.has(n.kind) ? n.kind : 'path',
+      ...(n.derived === true ? { derived: true } : {}),
+    }));
+  return items.length || mods.length || gems.length || nodes.length ? { items, mods, gems, nodes } : null;
+}
+
 function cleanStage(s) {
   if (!isObj(s)) return null;
+  const priority = cleanPriority(s.priority);
   return {
+    ...(priority ? { priority } : {}),
     id: str(s.id),
     title: str(s.title),
     level: level(s.level),

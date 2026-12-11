@@ -9,6 +9,8 @@ export interface TreeStagePaint {
   // Points that only count with weapon set 1 or 2.
   set1?: ReadonlySet<number>;
   set2?: ReadonlySet<number>;
+  // Node the player points at in the priority list: ringed on top of everything.
+  highlight?: number | null;
 }
 
 const GREY_LINE = '#2e2a24';
@@ -205,6 +207,18 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
     const freshSet = set && !p.before.has(n.id);
     ctx.strokeStyle = freshSet ? ADDED : 'rgba(0, 0, 0, 0.75)';
     ctx.lineWidth = px(freshSet ? 2 : 1);
+    ctx.stroke();
+  }
+  const mark = p.highlight != null ? pos.get(p.highlight) : null;
+  if (mark) {
+    ctx.beginPath();
+    ctx.arc(mark.x, mark.y, px(16), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 244, 214, 0.22)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(mark.x, mark.y, px(9), 0, Math.PI * 2);
+    ctx.strokeStyle = '#fff4d6';
+    ctx.lineWidth = px(2.5);
     ctx.stroke();
   }
   return f;

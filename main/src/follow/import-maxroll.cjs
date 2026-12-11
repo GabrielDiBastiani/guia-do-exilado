@@ -122,6 +122,39 @@ function itemsOf(variant, items) {
   return out;
 }
 
+// "spell_damage_+%" → "Spell damage"; Maxroll gives raw stat ids that the mod catalog (keyed by mod id) does not know.
+function statLabel(id) {
+  const text = String(id || '')
+    .replace(/^(?:base|local)_/, '')
+    .replace(/_?\+?%?$/, '')
+    .replace(/_\+(?=_|$)/g, '')
+    .replace(/[_+%]+/g, ' ')
+    .trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+}
+
+// priority.<Slot>.optional[] = stats to look for on the slot, most wanted first (rank is always 0, the list order is the order).
+function priorityModsOf(variant) {
+  const out = [];
+  for (const [rawSlot, entry] of Object.entries(variant?.priority || {})) {
+    const slotName = Object.hasOwn(SLOT_NAMES, rawSlot) ? SLOT_NAMES[rawSlot] : rawSlot;
+    const slot = slotName ? model.slotOf(slotName) : null;
+    if (!slot) continue;
+    const lines = [];
+    for (const m of [...arr(entry?.required), ...arr(entry?.optional)]) {
+      const label = common.modLinesById(m?.id)?.[0] || statLabel(m?.id);
+      if (label && !lines.includes(label)) lines.push(label);
+    }
+    if (lines.length) out.push({ slot, lines });
+  }
+  return out;
+}
+
+// The author's allocation order (history) is the only order of the tree: marked derived so the UI says so.
+function priorityNodesOf(tree) {
+  return (tree?.nodes || []).map((id) => ({ id, name: '', kind: 'path', derived: true }));
+}
+
 function profileNotes(profile) {
   const w = profile?.widgetNotes || {};
   return common.joinNotes([
@@ -151,13 +184,15 @@ function stagesOfProfile(profile, index, items) {
         ? (minLevel(profile) ?? minLevel(p.itemSet) ?? minLevel(p.skills))
         : (minLevel(p.itemSet) ?? minLevel(p.skills));
     const sub = pairs.length > 1 ? p.title : '';
+    const tree = treeOf(p.spec);
     return model.makeStage({
       id: `${index + 1}.${i + 1}`,
       title: sub && name ? `${name}: ${sub}` : name || sub,
       level,
       groups: groupsOf(p.skills),
-      tree: treeOf(p.spec),
+      tree,
       items: itemsOf(p.itemSet, items),
+      priority: { items: [], mods: priorityModsOf(p.itemSet), gems: [], nodes: priorityNodesOf(tree) },
       notes: i === 0 ? profileNotes(profile) : '',
     });
   });

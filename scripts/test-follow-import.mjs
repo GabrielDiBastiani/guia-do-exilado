@@ -1013,6 +1013,53 @@ function pobFollowSets() {
   return tree?.set1?.length === alt?.set1?.length && tree?.set2?.length === alt?.set2?.length ? [tree?.set1?.length, tree?.set2?.length] : ['diferente', alt?.set1?.length];
 }
 
+// --- Priority (Mobalytics priorityList/priorityGems, Maxroll priority + history order) ---
+{
+  const j = fixture('mobalytics-public-act-titles.json');
+  const doc = mobalytics.findDocument(j);
+  const v0 = doc.data.buildVariants.values[0];
+  v0.equipment.priorityList = [
+    { type: 'offHand', slug: 'fire-quiver', name: 'Fire Quiver', isExcluded: false },
+    { type: 'leftRing', slug: 'x', name: 'Ring X', isExcluded: true },
+    { type: 'nonsense', slug: 'y', name: 'Nope' },
+  ];
+  v0.skillGems.priorityGems = [
+    { gemSlug: 'innervate', gemType: 'SUPPORT', name: 'Innervate', parentActiveSkillGemSlug: 'lightning-arrow' },
+    { gemSlug: 'innervate', gemType: 'SUPPORT', name: 'Innervate', parentActiveSkillGemSlug: 'lightning-rod' },
+    { gemSlug: 'innervate', gemType: 'SUPPORT', name: 'Innervate', parentActiveSkillGemSlug: 'lightning-arrow' },
+  ];
+  v0.passiveTree.mainTree = { ...v0.passiveTree.mainTree, priorityList: [{ slug: 'node-28992', name: 'Honed Instincts', type: 'NOTABLE' }, { slug: 'node-28992', name: 'dup', type: 'NOTABLE' }] };
+  v0.passiveTree.ascendancyTree = { ...v0.passiveTree.ascendancyTree, priorityList: [{ slug: 'node-42416', name: 'Specialisation', type: 'CHOICE' }, { slug: 'not-a-node', name: 'bad' }] };
+  const stage = mobalytics.buildFromMobalyticsDoc(doc, { id: 'm', importedAt: 1, sourceUrl: j.source }).stages[0];
+  same(stage.priority?.items, [{ slot: 'offhand', name: 'Fire Quiver' }, { slot: 'ring1', name: 'Ring X', excluded: true }], 'Prioridade Mobalytics: itens por slot, ordem mantida');
+  same(stage.priority?.gems.map((g) => g.parent), ['Lightning Arrow', 'Lightning Rod'], 'Prioridade Mobalytics: suporte repetido por skill pai conta uma vez por par');
+  same(stage.priority?.nodes.map((n) => [n.id, n.kind]), [[28992, 'notable'], [42416, 'choice']], 'Prioridade Mobalytics: nós (duplicados e slugs inválidos fora)');
+  const saved = store.cleanBuild({ ...mobalytics.buildFromMobalyticsDoc(doc, { id: 'm', importedAt: 1, sourceUrl: j.source }) });
+  same(saved.stages[0].priority, stage.priority, 'Prioridade: sobrevive a salvar e carregar');
+  ok(!('priority' in huntress.stages[1]) || huntress.stages[1].priority == null, 'Prioridade: etapa sem listas não ganha o campo');
+  const dirty = store.cleanBuild({ ...saved, stages: [{ ...saved.stages[0], priority: { items: [{ slot: 'bogus', name: 'x' }], mods: [], gems: [{ name: 'g' }], nodes: [{ id: -1 }, { id: 5, kind: 'weird' }] } }] });
+  same(dirty.stages[0].priority, { items: [], mods: [], gems: [{ name: 'g', gameId: '', parent: '' }], nodes: [{ id: 5, name: '', kind: 'path' }] }, 'Prioridade: store descarta slot, id e tipo inválidos');
+}
+{
+  const p = JSON.parse(JSON.stringify(planner));
+  const data = JSON.parse(p.data);
+  const gear = data.profiles[0].equipment.variants;
+  gear[0].priority = {
+    Weapon: { required: [], optional: [{ id: 'spell_damage_+%', rank: 0 }, { id: 'base_movement_velocity_+%', rank: 0 }] },
+    Ring: { required: [], optional: [{ id: 'base_maximum_life', rank: 0 }] },
+    Weapon2: { required: [], optional: [{ id: 'ignored', rank: 0 }] },
+  };
+  p.data = JSON.stringify(data);
+  const b = maxroll.buildFromMaxrollPlanner(p, { id: 'r', sourceUrl: 'https://maxroll.gg/poe2/planner/exemplo1' });
+  const pr = b.stages[0].priority;
+  same(pr?.mods.map((m) => [m.slot, m.lines.length]), [['weapon', 2], ['ring1', 1]], 'Prioridade Maxroll: stats por slot (segunda arma fora)');
+  ok(pr?.mods[0].lines.every((l) => /^[A-Z]/.test(l) && !/[_%+]/.test(l)), `Prioridade Maxroll: id de stat vira texto: ${JSON.stringify(pr?.mods[0].lines)}`);
+  if (b.stages[0].tree) {
+    ok(pr?.nodes.length > 0 && pr.nodes.every((n) => n.derived), 'Prioridade Maxroll: nós marcados como ordem derivada');
+    same(pr.nodes.map((n) => n.id), b.stages[0].tree.nodes.slice(0, 200), 'Prioridade Maxroll: ordem de alocação dos nós');
+  }
+}
+
 console.log(
   errorsFound
     ? `${errorsFound} erro(s) em ${checked} conferências`
