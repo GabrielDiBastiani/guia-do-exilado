@@ -373,6 +373,7 @@ export const EN: Record<string, string> = {
   'follow.items.new': '{n} items change',
   'follow.items.new.one': '1 item changes',
   'follow.items.hint': 'Hover over an item to see what it has.',
+  'follow.items.priority': 'Priority {n}',
   'follow.items.noMods': 'The author did not list this item\'s stats.',
   'follow.items.unnamed.normal': 'Normal item',
   'follow.items.unnamed.magic': 'Magic item',

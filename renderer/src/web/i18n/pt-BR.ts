@@ -373,6 +373,7 @@ export const PT_BR: Record<string, string> = {
   'follow.items.new': '{n} itens trocam',
   'follow.items.new.one': '1 item troca',
   'follow.items.hint': 'Passe o mouse num item para ver o que ele tem.',
+  'follow.items.priority': 'Prioridade {n}',
   'follow.items.noMods': 'O autor não colocou os atributos deste item.',
   'follow.items.unnamed.normal': 'Item comum',
   'follow.items.unnamed.magic': 'Item mágico',
