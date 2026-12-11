@@ -368,6 +368,7 @@ export const EN: Record<string, string> = {
   'follow.gems.off': 'Group turned off by the author.',
   'follow.gems.out': 'Leaving at this stage:',
   'follow.gems.newHint': 'comes in at this stage',
+  'follow.gems.priority': 'Priority {n}',
   'follow.items.title': 'Gear · {stage}',
   'follow.items.new': '{n} items change',
   'follow.items.new.one': '1 item changes',

@@ -368,6 +368,7 @@ export const PT_BR: Record<string, string> = {
   'follow.gems.off': 'Grupo desligado pelo autor.',
   'follow.gems.out': 'Saem nesta etapa:',
   'follow.gems.newHint': 'entra nesta etapa',
+  'follow.gems.priority': 'Prioridade {n}',
   'follow.items.title': 'Equipamento · {stage}',
   'follow.items.new': '{n} itens trocam',
   'follow.items.new.one': '1 item troca',
