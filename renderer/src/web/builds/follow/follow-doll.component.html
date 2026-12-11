@@ -26,6 +26,9 @@
         <app-icon [name]="v.fallback" [size]="26" [stroke]="1.3" />
       }
     </span>
+    @if (v.rank) {
+      <span class="rk" [title]="'follow.items.priority' | t: { n: v.rank }">{{ v.rank }}</span>
+    }
     <span class="sn">{{ v.label | t }}</span>
     <span class="in" [class]="'in r-' + v.rarity">{{ v.name }}</span>
   </button>

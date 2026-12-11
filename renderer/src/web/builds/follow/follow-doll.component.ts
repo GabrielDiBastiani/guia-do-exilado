@@ -18,6 +18,8 @@ interface SlotView {
   // Game-language name, or "Rare item" and the like when the source gave none.
   name: string;
   isNew: boolean;
+  // Place of the slot in the author's gear priority (1 = first), null when it is not in it.
+  rank: number | null;
 }
 
 interface EmptySlot {
@@ -121,6 +123,9 @@ export class FollowDollComponent {
   private readonly views = computed<SlotView[]>(() => {
     const before = new Map((this.prev()?.items ?? []).map((i) => [i.slot, itemKey(i)]));
     const hasPrev = !!this.prev();
+    // One rank per slot; an item the author says not to chase does not take a place.
+    const ranks = new Map<string, number>();
+    (this.stage().priority?.items ?? []).filter((p) => !p.excluded).forEach((p, i) => ranks.has(p.slot) || ranks.set(p.slot, i + 1));
     return this.stage().items.map((item) => {
       const kind = kindOf(item.slot);
       const shown = followRarity(item);
@@ -134,6 +139,7 @@ export class FollowDollComponent {
         rarity: shown,
         name: this.tips.name(item),
         isNew: hasPrev && before.get(item.slot) !== itemKey(item),
+        rank: ranks.get(item.slot) ?? null,
       };
     });
   });
