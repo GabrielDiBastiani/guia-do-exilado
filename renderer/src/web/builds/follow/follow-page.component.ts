@@ -9,6 +9,7 @@ import { FollowHowtoComponent } from './follow-howto.component';
 import { FollowImportComponent } from './follow-import.component';
 import { FollowImportStore } from './follow-import.store';
 import { FollowNotesComponent } from './follow-notes.component';
+import { FollowPriorityComponent } from './follow-priority.component';
 import { FollowStagesComponent } from './follow-stages.component';
 import { previousStage } from './follow-stage';
 import { FollowTreeComponent } from './follow-tree.component';
@@ -18,7 +19,7 @@ const NINJA_CHARACTER = /^https:\/\/poe\.ninja\/poe2\/profile\/[^/]+\/[^/]+\/cha
 
 @Component({
   selector: 'app-follow-page',
-  imports: [TPipe, IconComponent, FollowStagesComponent, FollowGemsComponent, FollowDollComponent, FollowTreeComponent, FollowNotesComponent, FollowImportComponent, FollowHowtoComponent],
+  imports: [TPipe, IconComponent, FollowStagesComponent, FollowGemsComponent, FollowDollComponent, FollowTreeComponent, FollowNotesComponent, FollowPriorityComponent, FollowImportComponent, FollowHowtoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-page.component.html',
   styleUrl: './follow-page.component.scss',
@@ -35,6 +36,8 @@ export class FollowPageComponent {
   protected readonly confirmStop = signal(false);
 
   // Shared with Alt+B and Alt+T: the level's stage, or the one picked here or with Q/E on the card.
+  // Node of the priority list the mouse is on: the tree shows it.
+  protected readonly pointed = signal<number | null>(null);
   protected readonly selected = computed(() => Math.max(0, this.follow.viewed()));
   protected readonly build = this.follow.build;
   protected readonly stage = computed(() => this.build()?.stages[this.selected()] ?? null);

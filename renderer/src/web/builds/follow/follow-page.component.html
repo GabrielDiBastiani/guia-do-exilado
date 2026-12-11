@@ -91,7 +91,10 @@
                 }
                 @if (s.tree; as tr) {
                   @if (tr.nodes.length) {
-                    <app-follow-tree [tree]="tr" [prevTree]="prev()?.tree ?? null" [title]="stageTitle()" />
+                    <app-follow-tree [tree]="tr" [prevTree]="prev()?.tree ?? null" [focus]="pointed()" [title]="stageTitle()" />
+                    @if (s.priority?.nodes?.length) {
+                      <app-follow-priority [tree]="tr" [prevTree]="prev()?.tree ?? null" [priority]="s.priority?.nodes ?? []" [title]="stageTitle()" (pointed)="pointed.set($event)" />
+                    }
                   }
                 }
               </div>

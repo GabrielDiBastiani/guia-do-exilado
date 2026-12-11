@@ -1,15 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import type { FollowTree } from '../../../../../ipc/models';
-import { bridge, type Pob2Tree } from '../../background/bridge';
-import { PobService } from '../../background/pob.service';
+import type { Pob2Tree } from '../../background/bridge';
 import { TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
-import { demoTree } from '../../passive-tree/tree-demo';
+import { visibleIn } from '../../passive-tree/tree-geometry';
+import { FollowTreeData } from './follow-tree-data.service';
 import { paintStageTree, stagePoints, type TreeFrame, type TreeView } from './follow-tree-paint';
 
 type TreeState = { kind: 'loading' } | { kind: 'ready'; tree: Pob2Tree } | { kind: 'none' };
-
-const DEMO_VERSION = 'demo';
 
 @Component({
   selector: 'app-follow-tree',
@@ -75,10 +73,12 @@ const DEMO_VERSION = 'demo';
   styleUrls: ['./follow-box.scss', './follow-tree.component.scss'],
 })
 export class FollowTreeComponent {
-  private readonly pob = inject(PobService);
+  private readonly data = inject(FollowTreeData);
   readonly tree = input.required<FollowTree>();
   readonly prevTree = input<FollowTree | null>(null);
   readonly title = input('');
+  // Node the player points at in the priority list: ringed on the tree (the view stays where it is).
+  readonly focus = input<number | null>(null);
 
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');
   private readonly cv = viewChild<ElementRef<HTMLCanvasElement>>('cv');
@@ -87,10 +87,10 @@ export class FollowTreeComponent {
   // null = fit the stage's points; once zoomed, the same view stays when the stage changes.
   protected readonly view = signal<TreeView | null>(null);
   protected readonly dragging = signal(false);
+  protected readonly marked = signal<number | null>(null);
   private frame: TreeFrame | null = null;
   private drag: { id: number; x: number; y: number } | null = null;
   protected readonly state = signal<TreeState>({ kind: 'loading' });
-  private static readonly cache = new Map<string, Promise<Pob2Tree | null>>();
 
   private readonly nodes = computed(() => new Set(this.tree().nodes));
   private readonly before = computed(() => new Set(this.prevTree()?.nodes ?? []));
@@ -121,6 +121,12 @@ export class FollowTreeComponent {
       const version = this.version();
       untracked(() => void this.load(version));
     });
+    effect(() => {
+      const id = this.focus();
+      // Also when the tree file arrives after the pointer is already on a node.
+      this.loaded();
+      untracked(() => this.applyFocus(id));
+    });
     const ro = new ResizeObserver((e) => this.width.set(Math.round(e[0]?.contentRect.width ?? 0)));
     inject(DestroyRef).onDestroy(() => ro.disconnect());
     afterRenderEffect(() => {
@@ -133,8 +139,15 @@ export class FollowTreeComponent {
       const w = this.width() || box.clientWidth;
       const t = this.tree();
       const cls = tree.classes.find((c) => c.id === t.classId);
-      this.frame = paintStageTree(cv, w, box.clientHeight, { tree, nodes: this.nodes(), before: this.before(), startNode: cls?.startNode ?? null, set1: this.set1(), set2: this.set2() }, this.view());
+      this.frame = paintStageTree(cv, w, box.clientHeight, { tree, nodes: this.nodes(), before: this.before(), startNode: cls?.startNode ?? null, set1: this.set1(), set2: this.set2(), highlight: this.marked() }, this.view());
     });
+  }
+
+  // Ring the pointed node when this tree draws it (the ascendancy sits elsewhere).
+  private applyFocus(id: number | null): void {
+    const geo = this.loaded();
+    const node = id != null ? geo?.nodes[String(id)] : undefined;
+    this.marked.set(node && visibleIn(node, null) ? id : null);
   }
 
   protected onDouble(e: MouseEvent): void {
@@ -203,18 +216,7 @@ export class FollowTreeComponent {
 
   private async load(version: string): Promise<void> {
     this.state.set({ kind: 'loading' });
-    const key = version || 'latest';
-    let job = FollowTreeComponent.cache.get(key);
-    if (!job) {
-      // The browser test has no Path of Building: the sample build uses the sample tree.
-      job =
-        !bridge.isElectron && version === DEMO_VERSION
-          ? Promise.resolve(demoTree())
-          : this.pob.pob2Tree(version || undefined).then((r) => (r.ok ? r.data : null), () => null);
-      FollowTreeComponent.cache.set(key, job);
-    }
-    const tree = await job;
-    if (!tree) FollowTreeComponent.cache.delete(key);
+    const tree = await this.data.load(version);
     if (this.tree().version !== version) return;
     this.state.set(tree ? { kind: 'ready', tree } : { kind: 'none' });
   }

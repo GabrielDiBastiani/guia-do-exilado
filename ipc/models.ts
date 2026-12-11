@@ -111,6 +111,42 @@ export interface FollowTree {
   set2?: number[];
 }
 
+// What the author says to get first. Rank = position in each list (index + 1); no source gives a number or a tier.
+export interface FollowPriorityItem {
+  slot: FollowSlot;
+  name: string;
+  // The author marks it as one not to chase (Mobalytics isExcluded).
+  excluded?: boolean;
+}
+
+export interface FollowPriorityMods {
+  slot: FollowSlot;
+  // Stats to look for on the slot, most wanted first (Maxroll, PoB item lines).
+  lines: string[];
+}
+
+export interface FollowPriorityGem {
+  name: string;
+  gameId: string;
+  // The active skill the support goes with ("" when unknown).
+  parent: string;
+}
+
+export interface FollowPriorityNode {
+  id: number;
+  name: string;
+  kind: 'notable' | 'choice' | 'ascendancy' | 'path';
+  // true: the order is the order the author allocates the points (Maxroll), not a list of picks.
+  derived?: boolean;
+}
+
+export interface FollowPriority {
+  items: FollowPriorityItem[];
+  mods: FollowPriorityMods[];
+  gems: FollowPriorityGem[];
+  nodes: FollowPriorityNode[];
+}
+
 export interface FollowStage {
   id: string;
   title: string;
@@ -125,6 +161,8 @@ export interface FollowStage {
   tree: FollowTree | null;
   items: FollowItem[];
   notes: string;
+  // Absent when the source has no priority (poe.ninja, PoE Vault) or the build was imported before this existed.
+  priority?: FollowPriority;
 }
 
 export interface FollowBuild {
