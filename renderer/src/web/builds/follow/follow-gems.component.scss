@@ -56,10 +56,36 @@
   }
 }
 
+// Priority number of a support, on the bottom right corner of its icon.
+.rk {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, 0.75);
+  background: var(--copper-2);
+  color: #14110d;
+  font-family: var(--font-title);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .lv {
   color: var(--muted);
   font-size: var(--fs-xs);
   white-space: nowrap;
+}
+
+// Icon and its corner badge; the badge sits outside the round icon, which clips its image.
+.pw {
+  position: relative;
+  flex: none;
+  display: grid;
 }
 
 .pic {

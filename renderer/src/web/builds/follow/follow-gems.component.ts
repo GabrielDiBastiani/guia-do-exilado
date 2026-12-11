@@ -13,6 +13,8 @@ interface GemView {
   color: GemColor;
   icon: string;
   isNew: boolean;
+  // Place in the author's priority list (1 = first), null when the gem is not in it.
+  rank: number | null;
 }
 
 interface GroupView {
@@ -74,11 +76,16 @@ interface GroupView {
     }
 
     <ng-template #pic let-g let-big="big">
-      <span class="pic" [class.lg]="big" aria-hidden="true">
-        @if (g.icon) {
-          <img [src]="g.icon" alt="" loading="lazy" />
-        } @else {
-          <span class="dot"></span>
+      <span class="pw">
+        <span class="pic" [class.lg]="big" aria-hidden="true">
+          @if (g.icon) {
+            <img [src]="g.icon" alt="" loading="lazy" />
+          } @else {
+            <span class="dot"></span>
+          }
+        </span>
+        @if (g.rank) {
+          <span class="rk" [title]="'follow.gems.priority' | t: { n: g.rank }">{{ g.rank }}</span>
         }
       </span>
     </ng-template>
@@ -97,19 +104,24 @@ export class FollowGemsComponent {
 
   protected readonly groups = computed<GroupView[]>(() => {
     const added = new Set(this.diff().addedGems);
-    const view = (g: FollowGem, i: number): GemView => ({
+    // The same support can be a priority under two skills, so the skill it goes with is part of the key.
+    const ranks = new Map<string, number>();
+    (this.stage().priority?.gems ?? []).forEach((p, i) => ranks.set(`${p.parent}|${p.name}`, i + 1));
+    const view = (g: FollowGem, i: number, parent: string): GemView => ({
       key: `${i}:${g.name}`,
       name: g.name,
       level: g.level,
       color: this.gems.color(g.name),
       icon: this.gems.icon(g.name),
       isNew: added.has(g.name),
+      rank: g.support ? (ranks.get(`${parent}|${g.name}`) ?? ranks.get(`|${g.name}`) ?? null) : null,
     });
     return this.stage()
       .groups.filter((g) => g.gems.length || g.label)
       .map((g, gi) => {
         const lead = g.gems.findIndex((x) => !x.support);
-        const gems = g.gems.map(view);
+        const parent = lead >= 0 ? g.gems[lead].name : '';
+        const gems = g.gems.map((x, i) => view(x, i, parent));
         return {
           key: `${gi}:${g.label}`,
           label: g.label,
