@@ -4,6 +4,7 @@ import {
   type AnointRecipe,
   type Pob2GemInfo,
   type Pob2Tree,
+  type Pob2TreeIcons,
   type PobBuildData,
   type PobDiscoveryData,
   type PobEvaluateData,
@@ -411,6 +412,10 @@ export class PobService implements OnDestroy {
 
   pob2Tree(version?: string): Promise<PobReply<Pob2Tree>> {
     return bridge.pob2.tree(version);
+  }
+
+  pob2TreeIcons(version?: string): Promise<PobReply<Pob2TreeIcons>> {
+    return bridge.pob2.treeIcons(version);
   }
 
   anointRecipes(): Promise<PobReply<{ version: string; recipes: AnointRecipe[] }>> {

@@ -215,6 +215,7 @@ function pob2Reply(res) {
 function registerPob2Ipc() {
   ipcMain.handle('pob:build-data', (_e, profileId) => buildData(profileId));
   ipcMain.handle('pob2:tree', (_e, version) => pob2Reply(pob2Data.treeJson(shared.config?.pob?.pobPath, String(version || ''))));
+  ipcMain.handle('pob2:tree-icons', (_e, version) => pob2Reply(pob2Data.treeIcons(shared.config?.pob?.pobPath, String(version || ''))));
   ipcMain.handle('pob2:anoints', () => pob2Reply(pob2Data.anointRecipes(shared.config?.pob?.pobPath)));
   ipcMain.handle('pob2:gems', () => pob2Reply(pob2Data.gemsInfo(shared.config?.pob?.pobPath)));
 }

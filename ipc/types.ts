@@ -292,6 +292,24 @@ export interface Pob2TreeNode {
   ascendancy?: string;
   ascendancyStart?: boolean;
   classesStart?: string[];
+  // Description lines, as in the game (English).
+  stats?: string[];
+  // Cell of the node's picture: Pob2TreeIcons.sheets[sheet], 0-based.
+  icon?: { sheet: string; index: number };
+}
+
+// Icon atlases decoded from PoB2's TreeData: cells of `cell` px, `cols` per row; pngDisabled = greyed version.
+export interface Pob2IconSheet {
+  cell: number;
+  cols: number;
+  count: number;
+  png: Uint8Array;
+  pngDisabled: Uint8Array | null;
+}
+
+export interface Pob2TreeIcons {
+  version: string;
+  sheets: Record<string, Pob2IconSheet>;
 }
 
 export interface Pob2Tree {
@@ -328,6 +346,7 @@ export interface Pob2GemInfo {
 export interface ExiladoPob2Api {
   // Missing or unknown version = newest.
   tree(version?: string): Promise<PobReply<Pob2Tree>>;
+  treeIcons(version?: string): Promise<PobReply<Pob2TreeIcons>>;
   anoints(): Promise<PobReply<{ version: string; recipes: AnointRecipe[] }>>;
   gems(): Promise<PobReply<Record<string, Pob2GemInfo>>>;
 }

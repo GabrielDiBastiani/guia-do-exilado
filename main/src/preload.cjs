@@ -109,6 +109,7 @@ contextBridge.exposeInMainWorld('exilado', {
   },
   pob2: {
     tree: (version) => ipcRenderer.invoke('pob2:tree', version),
+    treeIcons: (version) => ipcRenderer.invoke('pob2:tree-icons', version),
     anoints: () => ipcRenderer.invoke('pob2:anoints'),
     gems: () => ipcRenderer.invoke('pob2:gems'),
   },

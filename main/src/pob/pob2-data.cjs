@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { validatePobPath, detectCommonPobInstallation } = require('./pob-discovery.cjs');
 const { parseLuaTable } = require('./lua-table.cjs');
+const { buildIconSheets, iconIndex } = require('./pob2-icons.cjs');
 
 const TREE_VERSION_RE = /^\d+_\d+$/;
 const MAX_TREE_BYTES = 64 * 1024 * 1024;
@@ -97,6 +98,7 @@ function cacheSet(prefix, stamp, value) {
 /** Node `group` is the 1-based index used by tree.json. */
 function trimTree(tree, version) {
   const nodes = {};
+  const icons = iconIndex(tree);
   for (const n of Object.values(tree.nodes || {})) {
     if (!n) continue;
     const id = Number(n.skill);
@@ -117,6 +119,11 @@ function trimTree(tree, version) {
     if (n.ascendancyName) out.ascendancy = n.ascendancyName;
     if (n.isAscendancyStart) out.ascendancyStart = true;
     if (Array.isArray(n.classesStart)) out.classesStart = n.classesStart;
+    const stats = Array.isArray(n.stats) ? n.stats.map(String).filter(Boolean) : [];
+    if (stats.length) out.stats = stats;
+    // Position in the icon atlases of treeIcons(); absent when the node has no picture.
+    const icon = n.icon ? icons.get(n.icon) : null;
+    if (icon) out.icon = icon;
     nodes[id] = out;
   }
   const groups = {};
@@ -169,6 +176,28 @@ function recipesOf(tree) {
     .filter((n) => n && Array.isArray(n.recipe) && n.recipe.length === 3)
     .map((n) => ({ id: Number(n.skill), name: n.name || '', stats: Array.isArray(n.stats) ? n.stats.map(String) : [], recipe: n.recipe.map(String) }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Electron's PNG encoder; required lazily so the data functions still load in plain Node (tests).
+function encodePng(bgra, width, height) {
+  const { nativeImage } = require('electron');
+  return new Uint8Array(nativeImage.createFromBitmap(bgra, { width, height }).toPNG());
+}
+
+/** Icon atlases of a tree version (same `version` rules as treeJson), decoded once per session. */
+function treeIcons(pobPath, version) {
+  const program = programFolder(pobPath);
+  if (!program) return MISSING();
+  const versions = treeVersions(program);
+  if (!versions.length) return fail('POB2_NO_TREE', 'No passive tree data in Path of Building 2.');
+  const v = versions.includes(String(version || '')) ? String(version) : versions[0];
+  const key = `${program}|icons|${v}`;
+  try {
+    if (!cache.has(key)) cache.set(key, { version: v, sheets: buildIconSheets(path.join(program, 'TreeData', v), encodePng) });
+    return { ok: true, data: cache.get(key) };
+  } catch (err) {
+    return fail('POB2_READ_FAILED', String(err?.message || err));
+  }
 }
 
 /** Anoint recipes of the newest tree: the notables' three-emotion `recipe` (English base names). */
@@ -274,4 +303,4 @@ function gemsInfo(pobPath) {
   }
 }
 
-Object.assign(exports, { treeJson, anointRecipes, gemsInfo, parseGemsLua });
+Object.assign(exports, { treeJson, treeIcons, anointRecipes, gemsInfo, parseGemsLua });
