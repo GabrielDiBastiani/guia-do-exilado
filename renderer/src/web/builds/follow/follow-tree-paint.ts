@@ -11,6 +11,10 @@ export interface TreeStagePaint {
   set2?: ReadonlySet<number>;
   // Node pictures from PoB2; without them (or zoomed out) the points are plain dots.
   icons?: TreeIconImages | null;
+  // Draw this ascendancy instead of the main tree (startNode is then its start).
+  ascendancy?: string | null;
+  // CSS px at the top hidden by the buttons: the fitted view keeps the points below them.
+  insetTop?: number;
 }
 
 // One atlas per sheet ("64", "128"...): cells of `cell` px, `cols` per row; `dim` = greyed pictures for points not taken.
@@ -44,7 +48,8 @@ function addSegment(ctx: CanvasPath, s: Segment): void {
   ctx.arc(s.cx, s.cy, s.r, s.start, s.end, s.ccw);
 }
 
-const mainTree = (n: GeoNode | undefined): n is GeoNode => !!n && visibleIn(n, null);
+// Points drawn in a view: the main tree (ascendancy null) or one ascendancy, which tree.json places outside the main ring.
+const shownIn = (asc: string | null) => (n: GeoNode | undefined): n is GeoNode => !!n && visibleIn(n, asc);
 
 // Main-tree points of the stage (the ascendancy sits elsewhere on the tree and is only counted).
 export function stagePoints(tree: GeoTree, nodes: ReadonlySet<number>): { main: number; ascendancy: number } {
@@ -59,14 +64,17 @@ export function stagePoints(tree: GeoTree, nodes: ReadonlySet<number>): { main: 
   return { main, ascendancy };
 }
 
-function frame(tree: GeoTree, ids: Iterable<number>): { cx: number; cy: number; span: number } | null {
+function frame(tree: GeoTree, ids: Iterable<number>, asc: string | null = null): { cx: number; cy: number; span: number } | null {
+  const shown = shownIn(asc);
+  // An ascendancy is small: no minimum span, so it fills the box.
+  const minSpan = asc ? 0 : MIN_SPAN;
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const id of ids) {
     const n = tree.nodes[String(id)];
-    const p = mainTree(n) ? nodePosition(tree, n) : null;
+    const p = shown(n) ? nodePosition(tree, n) : null;
     if (!p) continue;
     minX = Math.min(minX, p.x);
     minY = Math.min(minY, p.y);
@@ -74,7 +82,7 @@ function frame(tree: GeoTree, ids: Iterable<number>): { cx: number; cy: number; 
     maxY = Math.max(maxY, p.y);
   }
   if (!Number.isFinite(minX)) return null;
-  return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, span: Math.max(MIN_SPAN, maxX - minX, maxY - minY) * (1 + PAD * 2) };
+  return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, span: Math.max(minSpan, maxX - minX, maxY - minY) * (1 + PAD * 2) };
 }
 
 // Zoom chosen by the player: scale 1 = whole tree, centre in tree units. null = fit the stage's points.
@@ -98,20 +106,28 @@ export interface TreeFrame {
 }
 
 const MAX_ZOOM_OVER_FIT = 8;
-const wholeFrames = new WeakMap<GeoTree, ReturnType<typeof frame>>();
-function wholeFrame(tree: GeoTree): ReturnType<typeof frame> {
-  if (!wholeFrames.has(tree)) wholeFrames.set(tree, frame(tree, Object.values(tree.nodes).map((n) => n.id)));
-  return wholeFrames.get(tree) ?? null;
+// Per tree, per view ('' = main tree, else the ascendancy).
+const wholeFrames = new WeakMap<GeoTree, Map<string, ReturnType<typeof frame>>>();
+function wholeFrame(tree: GeoTree, asc: string | null): ReturnType<typeof frame> {
+  let byView = wholeFrames.get(tree);
+  if (!byView) wholeFrames.set(tree, (byView = new Map()));
+  const key = asc ?? '';
+  if (!byView.has(key)) byView.set(key, frame(tree, Object.values(tree.nodes).map((n) => n.id), asc));
+  return byView.get(key) ?? null;
 }
 
-// Scale is relative to the whole tree, so a zoomed view stays the same when the stage changes.
-function treeFrame(tree: GeoTree, taken: Iterable<number>, width: number, height: number, view: TreeView | null): TreeFrame | null {
-  const whole = wholeFrame(tree);
-  const fit = frame(tree, taken);
-  if (!whole || !fit || width <= 0 || height <= 0) return null;
+// Scale is relative to the whole tree (or the whole ascendancy), so a zoomed view stays the same when the stage changes.
+// insetTop: CSS px at the top covered by the buttons; the fitted view uses only the area below it.
+function treeFrame(tree: GeoTree, taken: Iterable<number>, width: number, height: number, view: TreeView | null, asc: string | null, insetTop = 0): TreeFrame | null {
+  const whole = wholeFrame(tree, asc);
+  // The ascendancy view shows the whole ascendancy; the main view fits the stage's points.
+  const fit = asc ? whole : frame(tree, taken);
+  const free = height - Math.max(0, Math.min(insetTop, height / 2));
+  if (!whole || !fit || width <= 0 || free <= 0) return null;
   const fitScale = whole.span / fit.span;
-  const v = view ?? { scale: fitScale, cx: fit.cx, cy: fit.cy };
-  const base = Math.min(width, height) / whole.span;
+  const base = Math.min(width, free) / whole.span;
+  // The canvas centre maps to (cx, cy): shifted up by half the inset, the points centre in the free area.
+  const v = view ?? { scale: fitScale, cx: fit.cx, cy: fit.cy - (height - free) / 2 / (base * fitScale) };
   return {
     unit: base * v.scale,
     base,
@@ -160,15 +176,16 @@ function paintIcon(
 }
 
 /** Node under a point of the canvas (CSS px from its top-left), or null. */
-export function nodeAt(tree: GeoTree, f: TreeFrame, width: number, height: number, x: number, y: number): GeoNode | null {
+export function nodeAt(tree: GeoTree, f: TreeFrame, width: number, height: number, x: number, y: number, asc: string | null = null): GeoNode | null {
   const tx = f.cx + (x - width / 2) / f.unit;
   const ty = f.cy + (y - height / 2) / f.unit;
   // Small dots get a few pixels of slack so they can still be pointed at.
   const slack = 6 / f.unit;
+  const shown = shownIn(asc);
   let best: GeoNode | null = null;
   let bestD = Infinity;
   for (const n of Object.values(tree.nodes)) {
-    if (!mainTree(n)) continue;
+    if (!shown(n)) continue;
     const kind = nodeKind(n);
     if (kind === 'start') continue;
     const at = nodePosition(tree, n);
@@ -192,7 +209,9 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const taken = new Set(p.nodes);
   if (p.startNode != null) taken.add(p.startNode);
-  const f = treeFrame(p.tree, taken, width, height, view);
+  const asc = p.ascendancy ?? null;
+  const shown = shownIn(asc);
+  const f = treeFrame(p.tree, taken, width, height, view, asc, p.insetTop);
   if (!f) return null;
   const unit = f.unit;
   ctx.setTransform(unit * dpr, 0, 0, unit * dpr, (width / 2 - f.cx * unit) * dpr, (height / 2 - f.cy * unit) * dpr);
@@ -210,7 +229,7 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
   // The class start counts as taken before: its first line is new only when the point it reaches is.
   const wasBefore = (id: number) => id === p.startNode || p.before.has(id);
   for (const n of nodes) {
-    if (!mainTree(n)) continue;
+    if (!shown(n)) continue;
     const at = nodePosition(p.tree, n);
     if (at) pos.set(n.id, at);
   }

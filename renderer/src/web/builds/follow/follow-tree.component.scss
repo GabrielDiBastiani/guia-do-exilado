@@ -85,6 +85,15 @@
       opacity: 0.45;
       cursor: default;
     }
+    &.asc {
+      padding: 0 8px;
+      font-family: var(--font-title);
+    }
+    &.on {
+      border-color: var(--copper);
+      color: var(--copper-2);
+      background: rgba(60, 36, 20, 0.9);
+    }
   }
 }
 

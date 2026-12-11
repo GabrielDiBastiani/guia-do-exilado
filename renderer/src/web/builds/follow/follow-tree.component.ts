@@ -5,6 +5,8 @@ import { PobService } from '../../background/pob.service';
 import { TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
 import { demoTree } from '../../passive-tree/tree-demo';
+import { ascendancyOf } from '../../passive-tree/tree-diff';
+import { ascendancyInNodes, ascendancyStartOf } from '../../passive-tree/tree-scene';
 import { nodeAt, paintStageTree, stagePoints, type TreeFrame, type TreeIconImages, type TreeView } from './follow-tree-paint';
 
 type TreeState = { kind: 'loading' } | { kind: 'ready'; tree: Pob2Tree } | { kind: 'none' };
@@ -21,6 +23,7 @@ interface TreeHover {
 }
 
 const TIP_FLIP_PX = 260;
+const BAR_GAP_PX = 4;
 
 async function iconImages(icons: Pob2TreeIcons): Promise<TreeIconImages> {
   const bitmap = (png: Uint8Array) => createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }));
@@ -71,7 +74,19 @@ const DEMO_VERSION = 'demo';
             }
           </div>
         }
-        <div class="zoom">
+        <div class="zoom" #bar>
+          @if (ascendancy()) {
+            <button
+              type="button"
+              class="asc"
+              [class.on]="ascView()"
+              [attr.aria-pressed]="ascView()"
+              (click)="toggleAscendancy()"
+              [title]="ascView() ? ('treeov.ascHide' | t) : ('treeov.ascShow' | t: { name: ascLabel() })"
+            >
+              {{ ascLabel() }}
+            </button>
+          }
           <button type="button" (click)="zoomBy(ZOOM_STEP)" [title]="'follow.tree.zoomIn' | t" [attr.aria-label]="'follow.tree.zoomIn' | t">
             <app-icon name="plus" [size]="14" />
           </button>
@@ -119,6 +134,7 @@ export class FollowTreeComponent {
 
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');
   private readonly cv = viewChild<ElementRef<HTMLCanvasElement>>('cv');
+  private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
   private readonly width = signal(0);
   protected readonly ZOOM_STEP = 1.25;
   // null = fit the stage's points; once zoomed, the same view stays when the stage changes.
@@ -154,6 +170,25 @@ export class FollowTreeComponent {
     return t ? stagePoints(t, fresh).main : fresh.size;
   });
 
+  // The build's ascendancy: the most common one among its points, else the one of its class id.
+  protected readonly ascendancy = computed(() => {
+    const t = this.loaded();
+    if (!t) return null;
+    const ft = this.tree();
+    const fromClass = ft.classId != null && ft.ascendClassId != null ? ascendancyOf(t.classes, ft.classId, ft.ascendClassId) : null;
+    const asc = ascendancyInNodes(t, [...this.nodes(), ...this.before()], fromClass);
+    // A variant with no points of its own in tree.json (see ascendancyInNodes) has nothing to draw.
+    return asc && ascendancyStartOf(t, asc) != null ? asc : null;
+  });
+  protected readonly ascLabel = computed(() => {
+    const a = this.ascendancy();
+    const t = this.loaded();
+    return (a && t?.classes.flatMap((c) => c.ascendancies).find((x) => x.id === a)?.name) || a || '';
+  });
+  // Ascendancy view on; falls back to the main tree when the build has none.
+  protected readonly ascView = signal(false);
+  private readonly shownAscendancy = computed(() => (this.ascView() ? this.ascendancy() : null));
+
   // Another stage hands a new tree object with the same version: no reload (no loading flash).
   private readonly version = computed(() => this.tree().version);
 
@@ -173,12 +208,16 @@ export class FollowTreeComponent {
       ro.observe(box);
       const w = this.width() || box.clientWidth;
       const t = this.tree();
-      const cls = tree.classes.find((c) => c.id === t.classId);
+      const asc = this.shownAscendancy();
+      const startNode = asc ? ascendancyStartOf(tree, asc) : (tree.classes.find((c) => c.id === t.classId)?.startNode ?? null);
+      // The buttons sit over the top of the canvas: the fitted view leaves that band free.
+      const bar = this.bar()?.nativeElement;
+      const insetTop = bar ? bar.offsetTop + bar.offsetHeight + BAR_GAP_PX : 0;
       this.frame = paintStageTree(
         cv,
         w,
         box.clientHeight,
-        { tree, nodes: this.nodes(), before: this.before(), startNode: cls?.startNode ?? null, set1: this.set1(), set2: this.set2(), icons: this.icons() },
+        { tree, nodes: this.nodes(), before: this.before(), startNode, set1: this.set1(), set2: this.set2(), icons: this.icons(), ascendancy: asc, insetTop },
         this.view(),
       );
     });
@@ -195,7 +234,7 @@ export class FollowTreeComponent {
     const r = box.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
-    const n = nodeAt(tree, f, box.clientWidth, box.clientHeight, x, y) as (typeof tree.nodes)[string] | null;
+    const n = nodeAt(tree, f, box.clientWidth, box.clientHeight, x, y, this.shownAscendancy()) as (typeof tree.nodes)[string] | null;
     if (!n || (!n.name && !n.stats?.length)) {
       this.hover.set(null);
       return;
@@ -211,6 +250,13 @@ export class FollowTreeComponent {
 
   protected fit(): void {
     this.view.set(null);
+  }
+
+  // Each view keeps its own framing: switching always starts fitted.
+  protected toggleAscendancy(): void {
+    this.ascView.update((on) => !on);
+    this.view.set(null);
+    this.hover.set(null);
   }
 
   // The view now (also between a change and the next paint).
