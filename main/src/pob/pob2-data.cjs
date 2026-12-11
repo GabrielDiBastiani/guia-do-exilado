@@ -79,15 +79,19 @@ function treeStamp(program, version) {
   return `${version}|${st.size}|${st.mtimeMs}`;
 }
 
+// Not cached: callers keep only what they extract (trimmed tree, recipes), never the multi-MB raw tree.
 function rawTree(program, version) {
-  const key = `${program}|raw-tree|${treeStamp(program, version)}`;
-  if (!cache.has(key)) {
-    const file = treeFile(path.join(program, 'TreeData', version));
-    if (!file) throw new Error(`no tree data for ${version}`);
-    const text = readText(file, MAX_TREE_BYTES);
-    cache.set(key, file.endsWith('.lua') ? parseLuaTable(text) : JSON.parse(text));
-  }
-  return cache.get(key);
+  const file = treeFile(path.join(program, 'TreeData', version));
+  if (!file) throw new Error(`no tree data for ${version}`);
+  const text = readText(file, MAX_TREE_BYTES);
+  return file.endsWith('.lua') ? parseLuaTable(text) : JSON.parse(text);
+}
+
+// Drops entries of the same kind and version left over from before a PoB2 update.
+function cacheSet(prefix, stamp, value) {
+  const version = stamp.split('|')[0];
+  for (const k of cache.keys()) if (k.startsWith(`${prefix}${version}|`) && k !== prefix + stamp) cache.delete(k);
+  cache.set(prefix + stamp, value);
 }
 
 /** Node `group` is the 1-based index used by tree.json. */
@@ -150,10 +154,11 @@ function treeJson(pobPath, version) {
   const versions = treeVersions(program);
   if (!versions.length) return fail('POB2_NO_TREE', 'No passive tree data in Path of Building 2.');
   const v = versions.includes(String(version || '')) ? String(version) : versions[0];
-  const key = `${program}|tree|${treeStamp(program, v)}`;
   try {
-    if (!cache.has(key)) cache.set(key, trimTree(rawTree(program, v), v));
-    return { ok: true, data: { ...cache.get(key), versions } };
+    const prefix = `${program}|tree|`;
+    const stamp = treeStamp(program, v);
+    if (!cache.has(prefix + stamp)) cacheSet(prefix, stamp, trimTree(rawTree(program, v), v));
+    return { ok: true, data: { ...cache.get(prefix + stamp), versions } };
   } catch (err) {
     return fail('POB2_READ_FAILED', String(err?.message || err));
   }
@@ -172,8 +177,10 @@ function anointRecipes(pobPath) {
   if (!program) return MISSING();
   const versions = treeVersions(program);
   if (!versions.length) return fail('POB2_NO_TREE', 'No passive tree data in Path of Building 2.');
-  const key = `${program}|anoints|${treeStamp(program, versions[0])}`;
   try {
+    const prefix = `${program}|anoints|`;
+    const stamp = treeStamp(program, versions[0]);
+    const key = prefix + stamp;
     if (!cache.has(key)) {
       // PoB2's first 1_0 tree came without recipes: use the newest tree that has them.
       let found = { version: versions[0], recipes: [] };
@@ -189,7 +196,7 @@ function anointRecipes(pobPath) {
           break;
         }
       }
-      cache.set(key, found);
+      cacheSet(prefix, stamp, found);
     }
     return { ok: true, data: cache.get(key) };
   } catch (err) {
