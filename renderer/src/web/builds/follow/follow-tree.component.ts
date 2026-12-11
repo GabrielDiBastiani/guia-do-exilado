@@ -25,6 +25,24 @@ interface TreeHover {
 const TIP_FLIP_PX = 260;
 const BAR_GAP_PX = 4;
 
+// Decoded pictures, shared by the trees on screen (one per stage). Freed a while after the last one closes
+// (leaving "Minha build"), so they do not hold memory while the player is in game; the main process keeps
+// the PNGs, so coming back only decodes them again. The delay covers stage changes, which recreate the tree.
+const ICON_RELEASE_MS = 30_000;
+interface SharedIcons {
+  job: Promise<TreeIconImages | null>;
+  users: number;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+const sharedIcons = new Map<string, SharedIcons>();
+
+function closeIcons(icons: TreeIconImages | null): void {
+  for (const s of Object.values(icons?.sheets ?? {})) {
+    s.img.close();
+    s.dim?.close();
+  }
+}
+
 async function iconImages(icons: Pob2TreeIcons): Promise<TreeIconImages> {
   const bitmap = (png: Uint8Array) => createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }));
   const sheets: TreeIconImages['sheets'] = {};
@@ -147,7 +165,8 @@ export class FollowTreeComponent {
   // Pictures arrive after the tree: the tree shows at once with dots, then repaints with icons.
   private readonly icons = signal<TreeIconImages | null>(null);
   private static readonly cache = new Map<string, Promise<Pob2Tree | null>>();
-  private static readonly iconCache = new Map<string, Promise<TreeIconImages | null>>();
+  // Version whose shared pictures this tree holds (see sharedIcons).
+  private iconsVersion: string | null = null;
 
   private readonly nodes = computed(() => new Set(this.tree().nodes));
   private readonly before = computed(() => new Set(this.prevTree()?.nodes ?? []));
@@ -198,7 +217,10 @@ export class FollowTreeComponent {
       untracked(() => void this.load(version));
     });
     const ro = new ResizeObserver((e) => this.width.set(Math.round(e[0]?.contentRect.width ?? 0)));
-    inject(DestroyRef).onDestroy(() => ro.disconnect());
+    inject(DestroyRef).onDestroy(() => {
+      ro.disconnect();
+      this.releaseIcons();
+    });
     afterRenderEffect(() => {
       const box = this.box()?.nativeElement;
       const cv = this.cv()?.nativeElement;
@@ -323,6 +345,7 @@ export class FollowTreeComponent {
   private async load(version: string): Promise<void> {
     this.state.set({ kind: 'loading' });
     this.icons.set(null);
+    this.releaseIcons();
     const key = version || 'latest';
     let job = FollowTreeComponent.cache.get(key);
     if (!job) {
@@ -342,16 +365,35 @@ export class FollowTreeComponent {
 
   // Missing pictures only cost the icons: the tree keeps its dots.
   private async loadIcons(version: string): Promise<void> {
-    let job = FollowTreeComponent.iconCache.get(version);
-    if (!job) {
-      job = this.pob.pob2TreeIcons(version).then(
+    let entry = sharedIcons.get(version);
+    if (!entry) {
+      const job = this.pob.pob2TreeIcons(version).then(
         (r) => (r.ok ? iconImages(r.data) : null),
         () => null,
       );
-      FollowTreeComponent.iconCache.set(version, job);
+      entry = { job, users: 0, timer: null };
+      sharedIcons.set(version, entry);
     }
-    const icons = await job.catch(() => null);
-    if (!icons) FollowTreeComponent.iconCache.delete(version);
-    if (this.loaded()?.version === version) this.icons.set(icons);
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = null;
+    entry.users++;
+    this.iconsVersion = version;
+    const icons = await entry.job.catch(() => null);
+    // Failed: the next tree asks again.
+    if (!icons && sharedIcons.get(version) === entry) sharedIcons.delete(version);
+    if (this.iconsVersion === version && this.loaded()?.version === version) this.icons.set(icons);
+  }
+
+  private releaseIcons(): void {
+    const version = this.iconsVersion;
+    if (version == null) return;
+    this.iconsVersion = null;
+    const entry = sharedIcons.get(version);
+    if (!entry || --entry.users > 0) return;
+    entry.timer = setTimeout(() => {
+      if (sharedIcons.get(version) !== entry || entry.users > 0) return;
+      sharedIcons.delete(version);
+      void entry.job.then(closeIcons, () => undefined);
+    }, ICON_RELEASE_MS);
   }
 }

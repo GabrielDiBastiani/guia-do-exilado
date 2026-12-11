@@ -12,6 +12,9 @@ const DX10_HEADER_BYTES = 20;
 const DXGI_BC1 = [70, 71, 72]; // BC1 typeless, unorm, unorm_srgb
 const MAX_SHEET_BYTES = 64 * 1024 * 1024;
 const ATLAS_COLUMNS = 16;
+// Icons are drawn at most a few dozen px wide: bigger sheets use the first mip of at least this size,
+// which keeps the decoded atlases (and the app's memory) about four times smaller.
+const MAX_ICON_CELL = 64;
 // skills_64_64_BC1.dds.zst → { kind: 'skills', size: '64' }; skills-disabled_... → kind 'disabled'.
 const SHEET_RE = /^skills(-disabled)?_(\d+)_(\d+)_BC1\.dds\.zst$/i;
 
@@ -109,24 +112,40 @@ function decodeBc1(src, offset, width, height, dst, stride, dx, dy) {
   }
 }
 
-/** Every layer's top mip, packed left to right in rows of ATLAS_COLUMNS. → { cell, cols, rows, count, rgba }. */
-function sheetAtlas(file) {
+/** Smallest mip level still at least `maxCell` px wide (0 when the top mip is already that small). */
+function mipLevelFor(width, mips, maxCell) {
+  let level = 0;
+  while (level + 1 < mips && width >> (level + 1) >= maxCell) level++;
+  return level;
+}
+
+/**
+ * Every layer packed left to right in rows of ATLAS_COLUMNS, at the mip chosen by mipLevelFor.
+ * → { cell, cellHeight, cols, rows, count, width, height, rgba }.
+ */
+function sheetAtlas(file, maxCell = MAX_ICON_CELL) {
   const buf = decompress(file);
   const dds = parseDds(buf);
-  const cell = dds.width;
+  const level = mipLevelFor(dds.width, dds.mips, maxCell);
+  const cell = Math.max(1, dds.width >> level);
+  const cellHeight = Math.max(1, dds.height >> level);
   const cols = Math.min(ATLAS_COLUMNS, dds.layers);
   const rows = Math.ceil(dds.layers / cols);
   const stride = cols * cell;
-  const rgba = Buffer.alloc(stride * rows * dds.height * 4);
+  const rgba = Buffer.alloc(stride * rows * cellHeight * 4);
   let layerBytes = 0;
-  for (let level = 0; level < dds.mips; level++) layerBytes += mipBytes(dds.width, dds.height, level);
+  let levelOffset = 0;
+  for (let l = 0; l < dds.mips; l++) {
+    if (l < level) levelOffset += mipBytes(dds.width, dds.height, l);
+    layerBytes += mipBytes(dds.width, dds.height, l);
+  }
   if (dds.dataOffset + layerBytes * dds.layers > buf.length) throw new Error('DDS file is truncated');
   for (let i = 0; i < dds.layers; i++) {
     const x = (i % cols) * cell;
-    const y = Math.floor(i / cols) * dds.height;
-    decodeBc1(buf, dds.dataOffset + i * layerBytes, dds.width, dds.height, rgba, stride, x, y);
+    const y = Math.floor(i / cols) * cellHeight;
+    decodeBc1(buf, dds.dataOffset + i * layerBytes + levelOffset, cell, cellHeight, rgba, stride, x, y);
   }
-  return { cell, cellHeight: dds.height, cols, rows, count: dds.layers, width: stride, height: rows * dds.height, rgba };
+  return { cell, cellHeight, cols, rows, count: dds.layers, width: stride, height: rows * cellHeight, rgba };
 }
 
 /** RGBA → BGRA in place (the byte order nativeImage expects). */
@@ -183,4 +202,4 @@ function buildIconSheets(dir, encodePng) {
   return sheets;
 }
 
-Object.assign(exports, { buildIconSheets, iconIndex, sheetAtlas, sheetKey, parseDds, decodeBc1 });
+Object.assign(exports, { buildIconSheets, iconIndex, sheetAtlas, sheetKey, parseDds, decodeBc1, mipLevelFor });
