@@ -194,6 +194,8 @@
   height: 100%;
 }
 
+
+
 .mats .tiers {
   display: grid;
   grid-auto-flow: column;
@@ -219,4 +221,33 @@
 
 .mats .tiers .mat.dim {
   opacity: 0.4;
+}
+
+/* A narrow window still fits a four-tier family (L/N/G/P) in one row. */
+.mats {
+  container-type: inline-size;
+}
+
+@container (max-width: 13.75rem) {
+  .mats .grid {
+    grid-template-columns: repeat(auto-fill, 2.6rem);
+  }
+
+  .mats .grid > .mat,
+  .mats .tiers .mat {
+    width: 2.6rem;
+  }
+
+  .mats .tiers {
+    grid-auto-columns: 2.6rem;
+  }
+}
+
+/* Fewer than five columns: a five-tier family takes whole rows and wraps on the same columns. */
+@container (max-width: 17rem) {
+  .mats .tiers.big {
+    grid-column: 1 / -1 !important;
+    display: flex;
+    flex-wrap: wrap;
+  }
 }

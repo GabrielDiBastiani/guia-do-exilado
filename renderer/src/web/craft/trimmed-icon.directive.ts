@@ -16,6 +16,14 @@ async function load(src: string): Promise<ImageBitmap> {
 // Game icons ship with uneven transparent margins, so crop to the drawn art and center it at one size.
 async function trim(src: string): Promise<string> {
   const img = await load(src);
+  try {
+    return draw(img, src);
+  } finally {
+    img.close();
+  }
+}
+
+function draw(img: ImageBitmap, src: string): string {
   const w = img.width;
   const h = img.height;
   const probe = document.createElement('canvas');
@@ -54,7 +62,11 @@ async function trim(src: string): Promise<string> {
   return out.toDataURL('image/png');
 }
 
+// Remote icons are blocked by the page's connect-src, so they stay as they are.
+const isLocal = (src: string): boolean => !/^https?:\/\//i.test(src) || src.startsWith(location.origin);
+
 function trimmed(src: string): Promise<string> {
+  if (!isLocal(src)) return Promise.resolve(src);
   let p = pending.get(src);
   if (!p) {
     p = trim(src)

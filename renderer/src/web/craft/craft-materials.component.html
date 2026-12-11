@@ -34,7 +34,7 @@
           @for (g of sec.groups; track g.key) {
             @let m = g.list[0];
             @if (g.list.length > 1) {
-              <div class="tiers" [style.grid-column]="'span ' + g.list.length">
+              <div class="tiers" [class.big]="g.list.length > 4" [style.grid-column]="'span ' + g.list.length">
                 @for (t of g.list; track t.id) {
                   <button class="mat" [class.on]="state.sel()?.id === t.id" [class.dim]="state.blocked().has(t.id)" (click)="choose(t, $event)" (mouseenter)="state.hover.set(t)" (mouseleave)="state.hover.set(null)" [attr.aria-label]="state.shown(t.name)">
                     @if (state.matIcon(t)) {
