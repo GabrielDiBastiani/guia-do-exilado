@@ -113,6 +113,7 @@ function browserFallback(): ExiladoBridge {
     },
     pob2: {
       tree: async () => ({ ok: false, error: appOnly(), code: 'APP_ONLY' }),
+      treeIcons: async () => ({ ok: false, error: appOnly(), code: 'APP_ONLY' }),
       anoints: async () => ({ ok: false, error: appOnly(), code: 'APP_ONLY' }),
       gems: async () => ({ ok: false, error: appOnly(), code: 'APP_ONLY' }),
     },

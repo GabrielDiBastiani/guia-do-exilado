@@ -9,7 +9,18 @@ export interface TreeStagePaint {
   // Points that only count with weapon set 1 or 2.
   set1?: ReadonlySet<number>;
   set2?: ReadonlySet<number>;
+  // Node pictures from PoB2; without them (or zoomed out) the points are plain dots.
+  icons?: TreeIconImages | null;
 }
+
+// One atlas per sheet ("64", "128"...): cells of `cell` px, `cols` per row; `dim` = greyed pictures for points not taken.
+export interface TreeIconImages {
+  sheets: Record<string, { cell: number; cols: number; img: ImageBitmap; dim: ImageBitmap | null }>;
+}
+
+// A picture is drawn only once the node is at least this wide on screen; smaller, a dot reads better.
+const ICON_MIN_PX = 11;
+const DIM_ALPHA = 0.45;
 
 const GREY_LINE = '#2e2a24';
 const GREY_NODE = '#3a342c';
@@ -113,6 +124,64 @@ function treeFrame(tree: GeoTree, taken: Iterable<number>, width: number, height
   };
 }
 
+// Node picture cut to a circle; taken points in colour with a ring of `ring`, others greyed.
+function paintIcon(
+  ctx: CanvasRenderingContext2D,
+  index: number,
+  sheet: TreeIconImages['sheets'][string],
+  at: Point,
+  r: number,
+  ring: string | null,
+  px: (n: number) => number,
+): void {
+  const sx = (index % sheet.cols) * sheet.cell;
+  const sy = Math.floor(index / sheet.cols) * sheet.cell;
+  const img = ring ? sheet.img : (sheet.dim ?? sheet.img);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(at.x, at.y, r, 0, Math.PI * 2);
+  ctx.clip();
+  if (!ring) ctx.globalAlpha = sheet.dim ? 0.8 : DIM_ALPHA;
+  ctx.drawImage(img, sx, sy, sheet.cell, sheet.cell, at.x - r, at.y - r, r * 2, r * 2);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(at.x, at.y, r, 0, Math.PI * 2);
+  if (ring) {
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+    ctx.lineWidth = Math.max(px(5), r * 0.22);
+    ctx.stroke();
+    ctx.strokeStyle = ring;
+    ctx.lineWidth = Math.max(px(2.5), r * 0.12);
+  } else {
+    ctx.strokeStyle = '#2a2621';
+    ctx.lineWidth = Math.max(px(1.5), r * 0.08);
+  }
+  ctx.stroke();
+}
+
+/** Node under a point of the canvas (CSS px from its top-left), or null. */
+export function nodeAt(tree: GeoTree, f: TreeFrame, width: number, height: number, x: number, y: number): GeoNode | null {
+  const tx = f.cx + (x - width / 2) / f.unit;
+  const ty = f.cy + (y - height / 2) / f.unit;
+  // Small dots get a few pixels of slack so they can still be pointed at.
+  const slack = 6 / f.unit;
+  let best: GeoNode | null = null;
+  let bestD = Infinity;
+  for (const n of Object.values(tree.nodes)) {
+    if (!mainTree(n)) continue;
+    const kind = nodeKind(n);
+    if (kind === 'start') continue;
+    const at = nodePosition(tree, n);
+    if (!at) continue;
+    const d = Math.hypot(at.x - tx, at.y - ty);
+    if (d <= Math.max(NODE_RADIUS[kind], slack) && d < bestD) {
+      best = n;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
 export function paintStageTree(canvas: HTMLCanvasElement, width: number, height: number, p: TreeStagePaint, view: TreeView | null = null): TreeFrame | null {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.max(1, Math.round(width * dpr));
@@ -145,6 +214,11 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
     const at = nodePosition(p.tree, n);
     if (at) pos.set(n.id, at);
   }
+  // Same colours as the dots: weapon set, else kept (white) or new in this stage (orange).
+  const ringColor = (id: number) => {
+    const set = setOf(id);
+    return set === 1 ? SET1 : set === 2 ? SET2 : p.before.has(id) ? KEPT : ADDED;
+  };
   const drawn = new Set<string>();
   for (const n of nodes) {
     if (!pos.has(n.id)) continue;
@@ -177,11 +251,20 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
     ctx.stroke(path);
   }
 
+  // Visible part of the tree, in tree units: pictures are drawn only there.
+  const halfW = width / 2 / unit;
+  const halfH = height / 2 / unit;
+  const onScreen = (at: Point, r: number) => Math.abs(at.x - f.cx) <= halfW + r && Math.abs(at.y - f.cy) <= halfH + r;
   for (const n of nodes) {
     const at = pos.get(n.id);
     if (!at) continue;
     const kind = nodeKind(n);
     const r = NODE_RADIUS[kind];
+    const sheet = n.icon && p.icons?.sheets[n.icon.sheet];
+    if (sheet && n.id !== p.startNode && kind !== 'start' && 2 * r * unit >= ICON_MIN_PX) {
+      if (onScreen(at, r)) paintIcon(ctx, n.icon!.index, sheet, at, r, taken.has(n.id) ? ringColor(n.id) : null, px);
+      continue;
+    }
     ctx.beginPath();
     if (n.id === p.startNode) {
       ctx.arc(at.x, at.y, Math.max(px(5), r), 0, Math.PI * 2);

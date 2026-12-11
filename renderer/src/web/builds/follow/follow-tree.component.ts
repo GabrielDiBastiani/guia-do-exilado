@@ -1,13 +1,38 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import type { FollowTree } from '../../../../../ipc/models';
-import { bridge, type Pob2Tree } from '../../background/bridge';
+import { bridge, type Pob2Tree, type Pob2TreeIcons } from '../../background/bridge';
 import { PobService } from '../../background/pob.service';
 import { TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
 import { demoTree } from '../../passive-tree/tree-demo';
-import { paintStageTree, stagePoints, type TreeFrame, type TreeView } from './follow-tree-paint';
+import { nodeAt, paintStageTree, stagePoints, type TreeFrame, type TreeIconImages, type TreeView } from './follow-tree-paint';
 
 type TreeState = { kind: 'loading' } | { kind: 'ready'; tree: Pob2Tree } | { kind: 'none' };
+
+// Point under the mouse: what the tooltip shows, and where (CSS px inside the box).
+interface TreeHover {
+  name: string;
+  stats: string[];
+  taken: 'kept' | 'new' | null;
+  x: number;
+  y: number;
+  flipX: boolean;
+  flipY: boolean;
+}
+
+const TIP_FLIP_PX = 260;
+
+async function iconImages(icons: Pob2TreeIcons): Promise<TreeIconImages> {
+  const bitmap = (png: Uint8Array) => createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }));
+  const sheets: TreeIconImages['sheets'] = {};
+  await Promise.all(
+    Object.entries(icons.sheets).map(async ([key, s]) => {
+      const [img, dim] = await Promise.all([bitmap(s.png), s.pngDisabled ? bitmap(s.pngDisabled) : Promise.resolve(null)]);
+      sheets[key] = { cell: s.cell, cols: s.cols, img, dim };
+    }),
+  );
+  return { sheets };
+}
 
 const DEMO_VERSION = 'demo';
 
@@ -31,9 +56,21 @@ const DEMO_VERSION = 'demo';
         (pointermove)="onMove($event)"
         (pointerup)="onUp($event)"
         (pointercancel)="onUp($event)"
+        (pointerleave)="hover.set(null)"
         (dblclick)="onDouble($event)"
       >
         <canvas #cv [attr.aria-label]="'follow.tree.title' | t: { stage: title() }" role="img"></canvas>
+        @if (hover(); as h) {
+          <div class="node-tip" [class.flip-x]="h.flipX" [class.flip-y]="h.flipY" [style.left.px]="h.x" [style.top.px]="h.y" role="tooltip">
+            <b>{{ h.name }}</b>
+            @if (h.taken) {
+              <span class="tag" [class.new]="h.taken === 'new'">{{ (h.taken === 'new' ? 'follow.tree.new' : 'follow.tree.kept') | t }}</span>
+            }
+            @for (line of h.stats; track $index) {
+              <p>{{ line }}</p>
+            }
+          </div>
+        }
         <div class="zoom">
           <button type="button" (click)="zoomBy(ZOOM_STEP)" [title]="'follow.tree.zoomIn' | t" [attr.aria-label]="'follow.tree.zoomIn' | t">
             <app-icon name="plus" [size]="14" />
@@ -90,7 +127,11 @@ export class FollowTreeComponent {
   private frame: TreeFrame | null = null;
   private drag: { id: number; x: number; y: number } | null = null;
   protected readonly state = signal<TreeState>({ kind: 'loading' });
+  protected readonly hover = signal<TreeHover | null>(null);
+  // Pictures arrive after the tree: the tree shows at once with dots, then repaints with icons.
+  private readonly icons = signal<TreeIconImages | null>(null);
   private static readonly cache = new Map<string, Promise<Pob2Tree | null>>();
+  private static readonly iconCache = new Map<string, Promise<TreeIconImages | null>>();
 
   private readonly nodes = computed(() => new Set(this.tree().nodes));
   private readonly before = computed(() => new Set(this.prevTree()?.nodes ?? []));
@@ -133,8 +174,35 @@ export class FollowTreeComponent {
       const w = this.width() || box.clientWidth;
       const t = this.tree();
       const cls = tree.classes.find((c) => c.id === t.classId);
-      this.frame = paintStageTree(cv, w, box.clientHeight, { tree, nodes: this.nodes(), before: this.before(), startNode: cls?.startNode ?? null, set1: this.set1(), set2: this.set2() }, this.view());
+      this.frame = paintStageTree(
+        cv,
+        w,
+        box.clientHeight,
+        { tree, nodes: this.nodes(), before: this.before(), startNode: cls?.startNode ?? null, set1: this.set1(), set2: this.set2(), icons: this.icons() },
+        this.view(),
+      );
     });
+  }
+
+  private updateHover(e: PointerEvent): void {
+    const f = this.frame;
+    const tree = this.loaded();
+    const box = this.box()?.nativeElement;
+    if (!f || !tree || !box || this.dragging()) {
+      this.hover.set(null);
+      return;
+    }
+    const r = box.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    const n = nodeAt(tree, f, box.clientWidth, box.clientHeight, x, y) as (typeof tree.nodes)[string] | null;
+    if (!n || (!n.name && !n.stats?.length)) {
+      this.hover.set(null);
+      return;
+    }
+    const taken = this.nodes().has(n.id) ? (this.before().has(n.id) ? 'kept' : 'new') : null;
+    // Opens towards the side with more room.
+    this.hover.set({ name: n.name, stats: n.stats ?? [], taken, x, y, flipX: x > box.clientWidth - TIP_FLIP_PX && x > box.clientWidth / 2, flipY: y > box.clientHeight / 2 });
   }
 
   protected onDouble(e: MouseEvent): void {
@@ -184,7 +252,12 @@ export class FollowTreeComponent {
   protected onMove(e: PointerEvent): void {
     const d = this.drag;
     const f = this.frame;
-    if (!d || d.id !== e.pointerId || !f) return;
+    if (!d) {
+      this.updateHover(e);
+      return;
+    }
+    this.hover.set(null);
+    if (d.id !== e.pointerId || !f) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!this.dragging() && Math.hypot(dx, dy) < 3) return;
@@ -203,6 +276,7 @@ export class FollowTreeComponent {
 
   private async load(version: string): Promise<void> {
     this.state.set({ kind: 'loading' });
+    this.icons.set(null);
     const key = version || 'latest';
     let job = FollowTreeComponent.cache.get(key);
     if (!job) {
@@ -217,5 +291,21 @@ export class FollowTreeComponent {
     if (!tree) FollowTreeComponent.cache.delete(key);
     if (this.tree().version !== version) return;
     this.state.set(tree ? { kind: 'ready', tree } : { kind: 'none' });
+    if (tree && bridge.isElectron) void this.loadIcons(tree.version);
+  }
+
+  // Missing pictures only cost the icons: the tree keeps its dots.
+  private async loadIcons(version: string): Promise<void> {
+    let job = FollowTreeComponent.iconCache.get(version);
+    if (!job) {
+      job = this.pob.pob2TreeIcons(version).then(
+        (r) => (r.ok ? iconImages(r.data) : null),
+        () => null,
+      );
+      FollowTreeComponent.iconCache.set(version, job);
+    }
+    const icons = await job.catch(() => null);
+    if (!icons) FollowTreeComponent.iconCache.delete(version);
+    if (this.loaded()?.version === version) this.icons.set(icons);
   }
 }

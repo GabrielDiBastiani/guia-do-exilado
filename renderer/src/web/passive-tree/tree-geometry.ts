@@ -13,6 +13,8 @@ export interface GeoNode {
   ascendancy?: string;
   ascendancyStart?: boolean;
   classesStart?: readonly string[];
+  // Cell in the PoB2 icon atlases (Pob2TreeIcons), when the tree came with pictures.
+  icon?: { sheet: string; index: number };
 }
 
 export interface GeoTree {
